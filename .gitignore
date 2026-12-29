@@ -1,0 +1,15 @@
+# Build output and the records of test runs
+/build/
+/runs/
+__pycache__/
+
+# Files of the host and the bench, different for every user (see the Makefile and docs/bench.md)
+/local.mk
+/tools/bench_local.py
+
+# Inputs that are not part of the repository: loaders and images of others, the TRM text
+/vendor/
+/ref
+
+# Written by rkdeveloptool into the folder it is started in
+log/

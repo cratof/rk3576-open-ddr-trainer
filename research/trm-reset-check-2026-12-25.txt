@@ -1,0 +1,51 @@
+# Reset values in the RK3576 TRM v1.2 against silicon: output of `python3 tools/trm.py check`, recorded on
+# 2026-12-25 on the 8 GB board in Maskrom mode, before any payload had run. Each register of the DDR blocks was
+# read over SWD and compared with the reset value the TRM gives; only the registers that differ are listed.
+# One line was corrected by hand afterwards: the tool of that day printed the TRM's page header in place of
+# the name DDR_GRF_CHA_STATUS16 (ddrgrf, 0x0220). The file cannot be made again without the board.
+ddr0cru: 17 registers, 2 differ from the TRM reset value
+   0x0018 DDR0CRU_D0APLL_CON6                TRM 00000000  read 0000b400
+   0x0038 DDR0CRU_D0BPLL_CON6                TRM 00000000  read 0000b400
+ddr1cru: 17 registers, 2 differ from the TRM reset value
+   0x0018 DDR1CRU_D1APLL_CON6                TRM 00000000  read 0000b400
+   0x0038 DDR1CRU_D1BPLL_CON6                TRM 00000000  read 0000b400
+ddrgrf: 49 registers, 8 differ from the TRM reset value
+   0x001c DDR_GRF_CHA_CON7                   TRM 00000000  read 00008000
+   0x011c DDR_GRF_CHB_CON7                   TRM 00000000  read 00008000
+   0x0220 DDR_GRF_CHA_STATUS16               TRM 7fe01ffb  read 7fe01fff
+   0x0224 DDR_GRF_CHA_STATUS17               TRM 00401f21  read 00000000
+   0x022c DDR_GRF_CHA_STATUS19               TRM 00000000  read 00000100
+   0x0320 DDR_GRF_CHB_STATUS16               TRM 7fe01ffb  read 7fe01fff
+   0x0324 DDR_GRF_CHB_STATUS17               TRM 00401f21  read 00000000
+   0x032c DDR_GRF_CHB_STATUS19               TRM 00000000  read 00000100
+ddrctl0: 296 registers, 0 differ from the TRM reset value
+ddrctl1: 296 registers, 0 differ from the TRM reset value
+ddrphy0: 554 registers, 13 differ from the TRM reset value
+   0x001c DDRPHY_GATE_CON0                   TRM 03003003  read 0300f00f
+   0x00b4 DDRPHY_MDLL_CON1                   TRM 00200100  read 00200000
+   0x02bc DDRPHY_DM_VWMC_STAT0               TRM 00000000  read 03ff03ff
+   0x0328 DDRPHY_DM_VWML_STAT0               TRM 00000000  read 03ff03ff
+   0x0394 DDRPHY_DM_VWMR_STAT0               TRM 00000000  read 03ff03ff
+   0x03dc DDRPHY_ZQ_CON5                     TRM 073f0000  read 073f003f
+   0x058c DDRPHY_GT_STATUS_CON0              TRM 00000000  read 00000008
+   0x0590 DDRPHY_GT_STATUS_CON1              TRM 00000000  read 00000088
+   0x05f4 DDRPHY_CBT_CON5                    TRM 000d3400  read 000d340a
+   0x05fc DDRPHY_CBT_CMD                     TRM 0000043f  read 0008043f
+   0x0600 DDRPHY_CBT_CON0                    TRM 0000004d  read 0003e24d
+   0x0700 DDRPHY_MON_CON0                    TRM 00020000  read 00000000
+   0x0c08 DDRPHY_PTC_CON2                    TRM 10008080  read 00008080
+ddrphy1: 554 registers, 13 differ from the TRM reset value
+   0x001c DDRPHY_GATE_CON0                   TRM 03003003  read 0300f00f
+   0x00b4 DDRPHY_MDLL_CON1                   TRM 00200100  read 00200000
+   0x02bc DDRPHY_DM_VWMC_STAT0               TRM 00000000  read 03ff03ff
+   0x0328 DDRPHY_DM_VWML_STAT0               TRM 00000000  read 03ff03ff
+   0x0394 DDRPHY_DM_VWMR_STAT0               TRM 00000000  read 03ff03ff
+   0x03dc DDRPHY_ZQ_CON5                     TRM 073f0000  read 073f003f
+   0x058c DDRPHY_GT_STATUS_CON0              TRM 00000000  read 00000090
+   0x0590 DDRPHY_GT_STATUS_CON1              TRM 00000000  read 00000090
+   0x05f4 DDRPHY_CBT_CON5                    TRM 000d3400  read 000d340a
+   0x05fc DDRPHY_CBT_CMD                     TRM 0000043f  read 0008043f
+   0x0600 DDRPHY_CBT_CON0                    TRM 0000004d  read 0003e24d
+   0x0700 DDRPHY_MON_CON0                    TRM 00020000  read 00000000
+   0x0c08 DDRPHY_PTC_CON2                    TRM 10008080  read 00008080
+total: 1783 registers, 38 differ

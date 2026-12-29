@@ -1,0 +1,367 @@
+3ff81000    11 insns       0 writes  callers: -
+    calls: 3ff8102c
+3ff8102c     5 insns       0 writes  callers: 3ff81000
+3ff81040    41 insns       0 writes  callers: 3ff81140 3ff81208
+3ff810e4    10 insns       0 writes  callers: 3ff81140 3ff81208
+3ff8110c    13 insns       0 writes  callers: 3ff812d4
+3ff81140    50 insns       0 writes  callers: 3ff812d4
+    calls: 3ff81040 3ff810e4
+3ff81208    51 insns       0 writes  callers: 3ff812d4
+    calls: 3ff81040 3ff810e4
+3ff812d4   211 insns       0 writes  callers: 3ff904c8 3ff91060
+    calls: 3ff8110c 3ff81140 3ff81208
+3ff81620    10 insns       0 writes  callers: 3ff84080 3ff88da0
+3ff81648    72 insns       4 writes  callers: 3ff917f0
+    calls: 3ff8ba14 3ff91e3c
+3ff81768    94 insns       1 writes  callers: 3ff819bc
+    calls: 3ff91894 3ff91e3c
+    "In\n"
+    "ln\n"
+    "!!!otp err\n"
+3ff818e0    35 insns       7 writes  callers: 3ff91d5c
+    "PDDR5X"
+3ff8196c    18 insns       1 writes  callers: 3ff91d5c
+3ff819b4     2 insns       0 writes  callers: 3ff91d5c
+3ff819bc    11 insns       0 writes  callers: 3ff91d5c
+    calls: 3ff81768 3ff8cbac
+3ff819e8     7 insns       0 writes  callers: 3ff81cf0 3ff82658 3ff8333c 3ff88598 3ff88da0 3ff8a120 3ff8c294 3ff8cbac 3ff8d82c 3ff8e224 3ff8e474 3ff8e6f4 3ff8f120 3ff91060 3ff91cc0
+3ff81a04    28 insns       0 writes  callers: 3ff81b70 3ff82618 3ff82658 3ff83c9c 3ff88da0 3ff8c26c 3ff8cbac 3ff91060
+3ff81a74    20 insns       0 writes  callers: 3ff81b70
+3ff81ac4    20 insns       0 writes  callers: 3ff81b70
+    calls: 3ff91894
+    "Magic is not support\n"
+3ff81b14    23 insns       0 writes  callers: 3ff81b70
+    calls: 3ff91894
+    "Tag is overflow\n"
+3ff81b70    96 insns       0 writes  callers: 3ff82658 3ff8333c 3ff91cc0
+    calls: 3ff81a04 3ff81a74 3ff81ac4 3ff81b14
+3ff81cf0    11 insns       0 writes  callers: 3ff8333c
+    calls: 3ff819e8
+3ff81d1c    39 insns       0 writes  callers: 3ff81db8 3ff8ac70
+    calls: 3ff91894
+    "DDR2"
+    "DDR3"
+    "DDR4"
+    "LPDDR2"
+    "LPDDR3"
+    "LPDDR4"
+    "LPDDR4X"
+    "LPDDR5"
+    "LPDDR5X"
+    "Unknown Device"
+3ff81db8    16 insns       0 writes  callers: 3ff81df8
+    calls: 3ff81d1c 3ff91894 3ff918d4
+    "MHz\n"
+3ff81df8   217 insns       0 writes  callers: 3ff81df8 3ff839d0 3ff868b0 3ff8d82c
+    calls: 3ff81db8 3ff81df8 3ff91894 3ff918d4
+    "BW="
+    " Col="
+    " Bk="
+    " BG="
+    " CS0 Row="
+    " CS1 Row="
+    " CS2 Row="
+    " CS3 Row="
+    " CS="
+    " Die BW="
+    " Size="
+    "MB\n"
+    "channel["
+3ff8215c     9 insns      72 writes  callers: 3ff8a404
+3ff82180   164 insns       0 writes  callers: 3ff868b0
+3ff82410   130 insns       0 writes  callers: 3ff88598
+3ff82618    16 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff81a04
+3ff82658    20 insns       0 writes  callers: 3ff8333c
+    calls: 3ff819e8 3ff81a04 3ff81b70
+    "ddr-v1.15-b56024d209"
+3ff826a8    14 insns       0 writes  callers: 3ff88da0 3ff8ac70
+3ff826e0     9 insns       8 writes  callers: 3ff8a404 3ff8ac70
+3ff82704    91 insns       0 writes  callers: 3ff8bcdc 3ff8bf14
+3ff82870    15 insns      52 writes  callers: 3ff84564 3ff85214 3ff859bc 3ff88da0 3ff8a404 3ff8ac70 3ff8bb8c 3ff8bf14 3ff8c294
+    calls: 3ff91e3c
+3ff828ac    24 insns       0 writes  callers: 3ff83558
+    calls: 3ff91918
+    "0x%x "
+3ff8290c   185 insns       0 writes  callers: 3ff82f24 3ff859bc 3ff88da0
+3ff82bf0    85 insns     180 writes  callers: 3ff859bc
+3ff82d44    54 insns       0 writes  callers: 3ff849c8 3ff8bb8c 3ff8c294
+3ff82e1c    27 insns       0 writes  callers: 3ff849c8 3ff88598 3ff8a120 3ff8ac70 3ff8cbac
+    calls: 3ff91894
+    "unsupported dram type\n"
+3ff82e88    39 insns       2 writes  callers: 3ff8ac70 3ff8cbac
+    calls: 3ff91e3c
+3ff82f24   262 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff8290c 3ff8dccc 3ff8ddac 3ff91060 3ff917d8 3ff91918
+    "scan ch[%d]:\n"
+    "Unit: %d fs\nmargin: rx:%d-%d,tx:%d-%d\n"
+    "all dq eye scan done\n"
+    "err"
+    "Channel %d result: %s\n"
+    "pass"
+3ff8333c   117 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff819e8 3ff81b70 3ff81cf0 3ff82658 3ff8d82c 3ff91cc0
+3ff83510    18 insns       0 writes  callers: 3ff8cbac
+3ff83558   263 insns       0 writes  callers: 3ff88da0 3ff8ac70
+    calls: 3ff828ac 3ff91918
+    "print_train_result"
+    "%s-%d: ch=%d\n"
+    "off"
+    "DLL_LOCK_VAL:0x%x, tFS:%dfs, dll half %s\n"
+    "RD Training result:\n"
+    "WR Training result:\n"
+    "cs:%d\n"
+    "onfig=0x%x\n"
+    "DQS0:0x%x, DQS1:0x%x\n"
+    "%s:"
+    "cycle:"
+    "%d.%d "
+3ff83974    17 insns     270 writes  callers: 3ff859bc 3ff882c4 3ff883c8 3ff88da0 3ff8a404 3ff8ac70 3ff8bb8c
+3ff839b8     6 insns      96 writes  callers: 3ff839d0 3ff8442c 3ff849c8 3ff859bc 3ff88da0 3ff8a404 3ff8c294
+3ff839d0   156 insns       0 writes  callers: 3ff868b0 3ff88da0
+    calls: 3ff81df8 3ff839b8
+3ff83c40    23 insns     208 writes  callers: 3ff83c9c 3ff83f88 3ff859bc 3ff868b0 3ff8ac70
+3ff83c9c   187 insns       0 writes  callers: 3ff88da0 3ff8ac70
+    calls: 3ff81a04 3ff83c40 3ff91918
+    "CH%d CS%d:"
+    "MR%d=0x%x,"
+    "      "
+    "MR1=0x%x,"
+    "MR2=0x%x,"
+    "MR3=0x%x,"
+    "in dq: %d, val:%d,avg:%d.%d\n\n"
+    "q: %d, val:%d,avg:%d.%d\n\n"
+    "MR11=0x%x,"
+    "MR22=0x%x,"
+    "MR10=0x%x,"
+    "MR18=0x%x,"
+3ff83f88    34 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff83c40 3ff91894 3ff91918
+    "WARNING: ZQ%d may "
+    "connect to VSSQ or float!\n"
+    "short to VDDQ!\n"
+3ff84010    16 insns      24 writes  callers: 3ff85214 3ff859bc
+3ff84050    12 insns      24 writes  callers: 3ff85214 3ff859bc
+3ff84080   235 insns      64 writes  callers: 3ff8442c 3ff88da0 3ff8a120 3ff8a404 3ff8ac70
+    calls: 3ff81620 3ff91894 3ff91e3c
+    "fout_mhz invalid!!!"
+    "cannot find fout_mhz!!!\n"
+3ff8442c    78 insns     100 writes  callers: 3ff84564 3ff859bc 3ff8a404
+    calls: 3ff839b8 3ff84080 3ff91e3c
+3ff84564   210 insns       0 writes  callers: 3ff859bc
+    calls: 3ff82870 3ff8442c 3ff91e3c
+3ff848ac    41 insns       0 writes  callers: 3ff859bc
+3ff84950    30 insns       0 writes  callers: 3ff849c8 3ff86b14 3ff87914 3ff879a8 3ff88598 3ff88da0 3ff8a404
+3ff849c8   531 insns     100 writes  callers: 3ff88da0 3ff8a404
+    calls: 3ff82d44 3ff82e1c 3ff839b8 3ff84950 3ff8df64
+    " bank_mask0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+    "sk0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+    "%x\n"
+    "q: %d, val:%d,avg:%d.%d\n\n"
+    "in dq: %d, val:%d,avg:%d.%d\n\n"
+3ff85214   490 insns     244 writes  callers: 3ff88da0 3ff8ac70 3ff8c294
+    calls: 3ff82870 3ff84010 3ff84050 3ff91e3c
+    "atency!\n"
+3ff859bc   957 insns     530 writes  callers: 3ff88da0 3ff8ac70 3ff8c294 3ff8dfbc 3ff8e224 3ff8e474
+    calls: 3ff82870 3ff8290c 3ff82bf0 3ff83974 3ff839b8 3ff83c40 3ff84010 3ff84050 3ff8442c 3ff84564 3ff848ac 3ff91918 3ff91e3c
+    "sk0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+    "ch%d ttot%d\n"
+    "x, ddr_config=0x%x\n"
+3ff868b0   153 insns       0 writes  callers: 3ff8ac70
+    calls: 3ff81df8 3ff82180 3ff839d0 3ff83c40 3ff8dbb8 3ff8dedc
+    " is not support\n"
+    "k_mask0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+3ff86b14   687 insns     248 writes  callers: 3ff875d0 3ff88da0
+    calls: 3ff84950
+3ff875d0   209 insns     204 writes  callers: 3ff8a404
+    calls: 3ff86b14 3ff91918
+    "config_pctl_regs_init"
+    "%s-%d: DRAM type unsupported!\n"
+3ff87914    37 insns       8 writes  callers: 3ff8823c 3ff88da0
+    calls: 3ff84950
+3ff879a8   549 insns     176 writes  callers: 3ff8823c 3ff88da0
+    calls: 3ff84950
+3ff8823c    34 insns      16 writes  callers: 3ff8a404
+    calls: 3ff87914 3ff879a8
+3ff882c4    65 insns       0 writes  callers: 3ff88da0
+    calls: 3ff83974
+3ff883c8   108 insns       0 writes  callers: 3ff88da0 3ff8a404
+    calls: 3ff83974
+3ff88578     8 insns       0 writes  callers: 3ff8ac70
+3ff88598   236 insns       0 writes  callers: 3ff88da0 3ff8ac70 3ff8cbac
+    calls: 3ff819e8 3ff82410 3ff82e1c 3ff84950 3ff8f114 3ff8f120 3ff91894
+    "unsupported dram type\n"
+    "k_mask0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+3ff88948   278 insns       0 writes  callers: 3ff88da0
+    "dram_params_fsp_g"
+3ff88da0  1248 insns       0 writes  callers: 3ff8a120
+    calls: 3ff81620 3ff819e8 3ff81a04 3ff826a8 3ff82870 3ff8290c 3ff83558 3ff83974 3ff839b8 3ff839d0 3ff83c9c 3ff84080 3ff84950 3ff849c8 3ff85214 3ff859bc 3ff86b14 3ff87914 3ff879a8 3ff882c4 3ff883c8 3ff88598 3ff88948 3ff8dbac 3ff8dbb4 3ff8dccc 3ff8ddac 3ff8dedc 3ff91894 3ff91e3c
+    "phy dvfs mode unknown!!!"
+    "t%d\n"
+    "ange to F2: "
+    " is not support\n"
+    " ch_perf info\n"
+    "mask0 0x%x\n"
+3ff8a120   185 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff819e8 3ff82e1c 3ff84080 3ff88da0 3ff91894 3ff918d4
+    "change to F2: "
+    "MHz\n"
+    "change to F3: "
+    "change to F0: "
+    "change to F"
+    " is not support\n"
+    "change to F1: "
+3ff8a404   539 insns     442 writes  callers: 3ff8ac70
+    calls: 3ff8215c 3ff826e0 3ff82870 3ff83974 3ff839b8 3ff84080 3ff8442c 3ff84950 3ff849c8 3ff875d0 3ff8823c 3ff883c8 3ff8d3e0 3ff8d484 3ff8db6c 3ff91e3c
+    " is not support\n"
+    "d, n%d, p%d, n%d\n"
+3ff8ac70   873 insns      10 writes  callers: 3ff8cbac
+    calls: 3ff81d1c 3ff826a8 3ff826e0 3ff82870 3ff82e1c 3ff82e88 3ff83558 3ff83974 3ff83c40 3ff83c9c 3ff84080 3ff85214 3ff859bc 3ff868b0 3ff88578 3ff88598 3ff8a404 3ff91894 3ff91918 3ff91e3c
+    "CS1 (x16 mode) use byte mode latency.\n"
+    ": may be ch%d soldering abnormality\n"
+    "L%d: CH%d CS0 x16 mode and CS1 x8 mode, "
+    "but CS0 do not support byte mode latency!\n"
+    "CS0 (x16 mode) use byte mode latency.\n"
+    "L%d: CH%d CS0 x8 mode and CS1 x16 mode, "
+    "but CS1 do not support byte mode latency!\n"
+    "unsupported dram type\n"
+    "Manufacturer ID:0x%x\n"
+    "tpbr2pbr 120ns\n"
+    "ch%d cs0 mr4:0x%x\n"
+    "\n!!!!!!ERR: Not a master die, zq_master=%d\n\n"
+    "ch%d cs1 mr4:0x%x\n"
+    "Suitable for Single 1.05V VDD2 rail\n"
+3ff8ba14     6 insns       0 writes  callers: 3ff81648
+3ff8ba2c    88 insns       0 writes  callers: 3ff8c294 3ff90898
+3ff8bb8c    84 insns       0 writes  callers: 3ff8c294 3ff90898
+    calls: 3ff82870 3ff82d44 3ff83974
+    " bank_mask0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+3ff8bcdc   142 insns       0 writes  callers: 3ff904c8 3ff90af4
+    calls: 3ff82704
+3ff8bf14   214 insns       0 writes  callers: 3ff904c8
+    calls: 3ff82704 3ff82870
+3ff8c26c    10 insns       0 writes  callers: 3ff91d5c
+    calls: 3ff81a04
+3ff8c294   582 insns       0 writes  callers: 3ff8cbac
+    calls: 3ff819e8 3ff82870 3ff82d44 3ff839b8 3ff85214 3ff859bc 3ff8ba2c 3ff8bb8c 3ff8dccc 3ff8ddac 3ff8dee4 3ff8dfbc 3ff8e224 3ff8e474 3ff91918
+    "CH%d "
+    "TX Vref:%d.%d%%,%d.%d%%"
+    "ERROR: write eye too small. %d tx vref pass.\n"
+    "RX Vref:%d.%d%%, "
+    "RX DQS Vref:%d.%d%%, "
+    "\nDQ rds:"
+    "%s%d "
+3ff8cbac   384 insns       0 writes  callers: 3ff819bc
+    calls: 3ff819e8 3ff81a04 3ff82618 3ff82e1c 3ff82e88 3ff82f24 3ff8333c 3ff83510 3ff83f88 3ff88598 3ff8a120 3ff8ac70 3ff8c294 3ff8d4b4 3ff8de78 3ff8dee0 3ff8e664 3ff91894 3ff91918 3ff91b88
+    "common info error\n"
+    "error\n"
+    "pd/pu vd_ddr\n"
+    "channel 0 unavailable\n"
+    "spec timing unsupported\n"
+    "unknown device\nIf no 'may be ch* soldering abnormality' is printed, it may be ch0 soldering abnormality\n"
+    " is not support\n"
+    "ch:%d dq%d fail,write:0x%x,read:0x%x\n"
+    "Please check the soldering and hardware design of DRAM ZQ.\nZQ error may lead to instability at high frequancies!\n"
+    "jump to 0x%x\n"
+    "out\n"
+3ff8d1ac   141 insns      66 writes  callers: 3ff8dbb8 3ff8ddac
+    calls: 3ff91918
+    "%x\n"
+    "no ch_perf info\n"
+3ff8d3e0    41 insns      23 writes  callers: 3ff8a404
+    calls: 3ff91918
+    "no com_perf info\n"
+3ff8d484    12 insns       8 writes  callers: 3ff8a404
+3ff8d4b4   222 insns      11 writes  callers: 3ff8cbac
+    calls: 3ff91918
+    "stride=0x%x, ddr_config=0x%x\n"
+    "hash bank_mask0-3 0x%x 0x%x 0x%x 0x%x, rank_mask0 0x%x\n"
+3ff8d82c   208 insns       0 writes  callers: 3ff8333c
+    calls: 3ff819e8 3ff81df8
+3ff8db6c    16 insns       0 writes  callers: 3ff8a404
+3ff8dbac     2 insns       0 writes  callers: 3ff88da0
+3ff8dbb4     1 insns       0 writes  callers: 3ff88da0
+3ff8dbb8    69 insns       0 writes  callers: 3ff868b0
+    calls: 3ff8d1ac
+3ff8dccc    56 insns       0 writes  callers: 3ff82f24 3ff88da0 3ff8c294
+3ff8ddac    51 insns       0 writes  callers: 3ff82f24 3ff88da0 3ff8c294
+    calls: 3ff8d1ac
+3ff8de78    25 insns       0 writes  callers: 3ff8cbac
+    " is not support\n"
+3ff8dedc     1 insns       0 writes  callers: 3ff868b0 3ff88da0
+3ff8dee0     1 insns       0 writes  callers: 3ff8cbac
+3ff8dee4    32 insns       0 writes  callers: 3ff8c294 3ff8dfbc
+3ff8df64    22 insns       0 writes  callers: 3ff849c8
+3ff8dfbc   154 insns       0 writes  callers: 3ff8c294
+    calls: 3ff859bc 3ff8dee4
+3ff8e224   148 insns       0 writes  callers: 3ff8c294
+    calls: 3ff819e8 3ff859bc 3ff91918
+    "p%d n%d, "
+    "\nDQ roc:\n"
+3ff8e474   124 insns       0 writes  callers: 3ff8c294
+    calls: 3ff819e8 3ff859bc 3ff91918
+    "DQS roc: p%d, n%d, p%d, n%d\n"
+3ff8e664    36 insns       0 writes  callers: 3ff8cbac
+3ff8e6f4   648 insns       0 writes  callers: 3ff8f120
+    calls: 3ff819e8
+3ff8f114     3 insns       0 writes  callers: 3ff88598
+3ff8f120  1258 insns       0 writes  callers: 3ff88598
+    calls: 3ff819e8 3ff8e6f4
+3ff904c8   244 insns       0 writes  callers: 3ff90898
+    calls: 3ff812d4 3ff8bcdc 3ff8bf14
+3ff90898   151 insns       0 writes  callers: 3ff91060
+    calls: 3ff8ba2c 3ff8bb8c 3ff904c8 3ff91918
+    "%svref:%d.%d%%-%d.%d%%-%d.%d%%\n"
+3ff90af4   347 insns       0 writes  callers: 3ff91060
+    calls: 3ff8bcdc 3ff91918
+    " 0x%x, rank_mask0 0x%x\n"
+    "%s all dq, "
+    "max_eye vref:%d.%d%%[%d]:\n"
+    "vref "
+    "%s dq%d, "
+    ".%d%%:"
+    "[%d ~ %d ~ %d(%d)]\n"
+3ff91060   420 insns       0 writes  callers: 3ff82f24
+    calls: 3ff812d4 3ff819e8 3ff81a04 3ff90898 3ff90af4 3ff91918
+    "cs%d def setup memtest fail\n"
+    "pass"
+    "all result: %s\n"
+    "cs%d result:\n"
+    "cs%d %s:\n"
+    "max"
+    "%d "
+    "%s eye:\n"
+    "%s:"
+    "min dq: %d, val:%d,avg:%d.%d\n\n"
+    "cur"
+    "max %svref:\n"
+    "\nmin dq: %d, min:%d.%d, max:%d.%d, avg:%d.%d\n\n"
+    "eye "
+    "dq%d,"
+    " 0x%x, rank_mask0 0x%x\n"
+    "cs%d, %s dq:%d scan fail!!\n"
+    "\n      "
+    "%d.%d  "
+    "pass\n\n"
+    "err"
+3ff916f0    23 insns       0 writes  callers: 3ff91894 3ff918d4
+3ff9174c    35 insns       0 writes  callers: 3ff91918
+3ff917d8     6 insns       0 writes  callers: 3ff82f24
+3ff917f0    41 insns       0 writes  callers: 3ff91d5c
+    calls: 3ff81648 3ff91e3c
+3ff91894    16 insns       0 writes  callers: 3ff81768 3ff81ac4 3ff81b14 3ff81d1c 3ff81db8 3ff81df8 3ff82e1c 3ff83f88 3ff84080 3ff88598 3ff88da0 3ff8a120 3ff8ac70 3ff8cbac 3ff91918 3ff91d5c
+    calls: 3ff916f0
+3ff918d4    17 insns       0 writes  callers: 3ff81db8 3ff81df8 3ff8a120 3ff918d4
+    calls: 3ff916f0 3ff918d4
+3ff91918   156 insns       0 writes  callers: 3ff828ac 3ff82f24 3ff83558 3ff83c9c 3ff83f88 3ff859bc 3ff875d0 3ff8ac70 3ff8c294 3ff8cbac 3ff8d1ac 3ff8d3e0 3ff8d4b4 3ff8e224 3ff8e474 3ff90898 3ff90af4 3ff91060
+    calls: 3ff9174c 3ff91894
+3ff91b88    78 insns       0 writes  callers: 3ff8cbac
+3ff91cc0    37 insns       0 writes  callers: 3ff8333c
+    calls: 3ff819e8 3ff81b70
+3ff91d54     2 insns       0 writes  callers: 3ff91d5c
+3ff91d5c    56 insns       0 writes  callers: 3ff91d5c
+    calls: 3ff818e0 3ff8196c 3ff819b4 3ff819bc 3ff8c26c 3ff917f0 3ff91894 3ff91d54 3ff91d5c 3ff91f04
+    "DDR b56024d209 cym 26/10/08-18:15:26,fwver: v1.15\n"
+    "ERR\n"
+3ff91e3c    50 insns      11 writes  callers: 3ff81648 3ff81768 3ff82870 3ff82e88 3ff84080 3ff8442c 3ff84564 3ff85214 3ff859bc 3ff88da0 3ff8a404 3ff8ac70 3ff917f0
+3ff91f04  2642 insns       0 writes  callers: 3ff91d5c
