@@ -40,6 +40,6 @@ The trainer does not assume a part: it reads MR8 and chooses byte-mode or 16-bit
 
 This note and `lpddr5-params.md` cover only the part above. The trainer was later run on three more
 memory ICs, all with 16-bit dies: SK hynix H58G56BK7BX068 on the Radxa ROCK 4D (4 GB, one rank per channel),
-and RS2G32LO5D4FDB-31BT and SCY SL5D64G32C4A on further units of the 8 GB board (two ranks per channel; MR5
+and Rayson RS2G32LO5D4FDB-31BT and SCY SL5D64G32C4A on further units of the 8 GB board (two ranks per channel; MR5
 reads 0xff and MR8 0x19 on both). No datasheet of these three was used. What was tested on each is in
 `docs/status.md`, the logs are in `results/`.

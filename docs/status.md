@@ -60,7 +60,8 @@ stress of the first 8 GB board, the `FORCE_RANKS` run and the 528 MHz run were m
 ROCK 4D (one-rank settings, delay tracking after PRBS, derating, periodic write training). The tests of the
 other three boards are from 2026-12-28, with the payload of that day (build IDs `2684e5b`, `914c8aa` and
 `7810b2e`, one payload source). With that payload the first 8 GB board was tested in short form only:
-`make test`, Linux from RAM with `stress-ng` 2 min, Linux from UFS, and four window captures. The 528 MHz run
+`make test`, Linux from RAM with `stress-ng` 2 min, Linux from UFS, and four window captures (read
+152 / 140 ps, write 149 / 133 ps). The 528 MHz run
 and the `FORCE_RANKS` run have not been repeated, and the low-frequency write training, which only a build for
 528 MHz runs, has changed since (the tenth word of rank 1).
 
@@ -142,6 +143,7 @@ first 8 GB board and on its second revision none of this was measured.
   contents. The two registers it leaves for that path are written (`PMU0_GRF_OS_REG18`, `OS_REG19`); the
   path is not implemented.
 - **LPDDR4 and LPDDR4X.**
+- **LPDDR5X.** Not tested: none of the boards has it.
 - **Command bus training, gate training, write levelling.** Not run. The build of the vendor trainer that was
   studied does not run them either, so boards that need them are not covered.
 - **Boot from storage.** The trainer was only loaded over USB in Maskrom mode. It has not been written into an

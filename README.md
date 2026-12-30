@@ -3,79 +3,154 @@
 An open-source replacement for Rockchip's closed DDR init binary on the RK3576 (`rk3576_ddr_*.bin`, often
 called "the blob"; the documents here call it the vendor trainer or Rockchip's trainer). It brings up and
 trains LPDDR5 memory, tests it, and returns to the boot ROM with the address decoding and the memory
-description (the OS registers) set as the vendor trainer sets them. The ATAGS list and the frequency-scaling
-data that the vendor trainer also leaves are not written. It was developed and tested on the Radxa ROCK 4D
-and on three units of an 8 GB board with three different memory ICs.
+description (the OS registers) set as the vendor trainer sets them.
 
-**Status: experimental.** With the current code 100 of 100 cold runs passed on each of the two boards it was
-tested on, the ROCK 4D and the 8 GB board with the third memory IC, at room temperature. The other two boards
-passed their tests with earlier builds and have not been tested with it. Builds with the training code as it was
-before 2026-12-29 (build ID `fc704a6`) failed 5 of 100 cold runs on those two boards (that payload itself 4 of
-80), in the PRBS step of the training. The current code waits before it repeats a failed PRBS run and allows up
-to 8 runs, where the earlier code made up to three runs at once; why such runs fail is not known. Read
-[docs/status.md](docs/status.md) for this, for what is not done and for what is untested before you rely on the
-trainer, and the [warnings](#warnings) before you run it on a board.
+## Status
+
+**Experimental.** With the current code 100 of 100 cold runs passed on every board it was run on, at room
+temperature; the column "Current code" under [Tested boards](#tested-boards) says which boards those are.
+
+The table is the short form of [docs/status.md](docs/status.md). Read that document for the evidence, for
+what is untested and for the open points before you rely on the trainer, and the [warnings](#warnings) before
+you run it on a board. The vendor trainer is Rockchip's `ddr-v1.15`.
+
+| | Open trainer | Vendor trainer |
+|---|---|---|
+| LPDDR5: init, detection of the memory, training, tuning | yes | yes |
+| LPDDR5X | not tested: no board with it | not tested here |
+| LPDDR4, LPDDR4X | no: the trainer stops with a message | yes; not studied here |
+| Operating points | one, 2736 MHz; 528 MHz as a build option (note 1) | four: 534, 1320, 1968 and 2736 MHz |
+| Data for frequency scaling at run time | not written (note 1) | written |
+| Address map and memory description (OS registers) for the next stage | written, same values as the vendor trainer | written |
+| ATAGS list for the next stage | not written; U-Boot SPL and Linux boot without it | written |
+| Command bus training, gate training, write levelling | not run | not run by this version |
+| Failed PRBS runs | repeated after a pause, up to 8 runs; a step that still fails ends the run with an error (note 2) | repeated at once, up to 3 runs; never an error |
+| Read and write windows | read about 2.5 steps (5 ps) wider, write the same (note 3) | the reference |
+| Low-power end state: automatic power-down, clock gating | not set; a random read in Linux is about 6 ns faster for it | set |
+| Resume from suspend | not implemented | has a path for it; not tested here |
+| Writes whose function is not known | made as the vendor trainer makes them (note 4) | |
+| Drive strength, termination, reference voltages | one fixed set, from one board ([warnings](#warnings)) | its own tables |
+| Started by the boot ROM from storage | not tested: loaded over USB only | yes |
+| Temperature and voltage corners, runs of days | not tested | not tested here |
+| 100 cold starts with a memory check | all pass | all pass |
+| One hour of stressapptest, one hour of memtester | no error | no error |
+| Copy and fill speed in Linux | the same within 0.5 % | the same within 0.5 % |
+| Time of a run | 0.62 to 0.75 s | 0.92 to 1.06 s |
+
+The last four rows are from [results/comparison/README.md](results/comparison/README.md): both trainers on
+two boards.
+
+1. **One operating point.** The vendor trainer trains four frequencies and leaves the results in DRAM for a
+   kernel that changes the memory frequency at run time. Mainline Linux does not change it on the RK3576, so
+   behind either trainer the memory runs at 2736 MHz all the time, and the open trainer trains only that
+   point. Scaling in the open trainer makes sense once a kernel can use it.
+2. **Failed PRBS runs.** PRBS fine tuning is a training step in which the PHY measures the eye with a
+   pseudo-random pattern. About 3 % of these runs fail although the eye is open, on two boards with different
+   memory, and the vendor trainer's register writes show the same repeats. With repeats made at once and at
+   most three runs, as the vendor trainer makes them, 5 of 100 cold runs of the open trainer ended with an
+   error. The code now waits before a repeat (1 ms, then twice as long each time) and allows up to 8 runs:
+   100 of 100 cold runs passed and no step needed more than three runs. Why such a run fails is not known.
+   The vendor trainer goes on after a third failed run without an error; what it leaves in the PHY then was
+   not examined, and no memory error was seen behind it in the tests here.
+   [More](docs/status.md#failed-prbs-runs).
+3. **Wider read windows.** The read windows of the open trainer come out about 2.5 steps of 1.95 ps wider
+   than the vendor trainer's, with the window centres about 2 steps later; the write windows are the same
+   within half a step. The reason is not known. Wider is not proof of better training: the two trainers may
+   leave the PHY in states that measure differently.
+4. **Writes that are not understood.** Reproduced from the vendor trainer without knowing what they do: six
+   writes to five registers of the security and firewall blocks FW_SYSSGRF, PMU0_SGRF and SYS_SGRF in the SoC
+   preparation, one bit in the CCI block after each change of the address map, the controller register
+   `SCHED5`, which the TRM does not list, and a pulse of two PHY mode bits after each PRBS run. None was left
+   out to see what happens. [List](docs/status.md#not-understood).
 
 ## Tested boards
 
 LPDDR5 on two channels, all at 5472 Mbit/s (WCK 2736 MHz), at room temperature. The reference is Rockchip's
 trainer `ddr-v1.15-b56024d209`.
 
-| Board | Memory IC | Configuration | Windows, vendor trainer | Windows, open trainer | Passed with the open trainer |
-|---|---|---|---|---|---|
-| Radxa ROCK 4D | SK hynix H58G56BK7BX068 | 4 GB: 2 channels x 1 rank, 16-bit dies | read 150 / 136 ps, write 156 / 144 ps ([log](results/rock-4d/blob-v1.15.log)) | read 156 / 144 ps, write 156 / 144 ps ([log](results/rock-4d/open.log)) | full pattern test over 4 GB, 1 pass ([log](results/rock-4d/open-memtest.log)); 30 s retention check; Linux from RAM (3919 MB), `stress-ng` 2 min |
-| 8 GB board | SK hynix H9JCNNNFA5MLYR-N6E | 8 GB: 2 channels x 2 ranks, 8-bit dies (byte mode) | read 146 / 130 ps, write 148 / 127 ps ([log](results/8gb-board/blob-v1.15.log)) | read 151 / 140 ps, write 149 / 129 ps ([log](results/8gb-board/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board/open-memtest.log)); Linux (7937 MB) from RAM, and from the board's UFS with the trainer and U-Boot loaded over USB; `stress-ng` 30 min on the installed system |
-| 8 GB board, second revision | RS2G32LO5D4FDB-31BT | 8 GB: 2 channels x 2 ranks, 16-bit dies | not measured | read 154 / 138 ps, write 152 / 140 ps ([log](results/8gb-board-rev2/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board-rev2/open-memtest.log)); Linux from RAM (7937 MB), `stress-ng` 30 min |
-| 8 GB board, third memory IC | SCY SL5D64G32C4A | 8 GB: 2 channels x 2 ranks, 16-bit dies | not measured | read 151 / 140 ps, write 150 / 136 ps ([log](results/8gb-board-scy/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board-scy/open-memtest.log)); Linux from RAM (7937 MB), `stress-ng` 30 min |
+| Board | Memory IC | Configuration | Windows, vendor trainer | Windows, open trainer | Passed with the open trainer | Current code |
+|---|---|---|---|---|---|---|
+| Radxa ROCK 4D | SK hynix H58G56BK7BX068 | 4 GB: 2 channels x 1 rank, 16-bit dies | read 150 / 136 ps, write 156 / 144 ps ([log](results/rock-4d/blob-v1.15.log)) | read 156 / 144 ps, write 156 / 144 ps ([log](results/rock-4d/open.log)) | full pattern test over 4 GB, 1 pass ([log](results/rock-4d/open-memtest.log)); 30 s retention check; Linux from RAM (3919 MB), `stress-ng` 2 min | yes |
+| 8 GB board | SK hynix H9JCNNNFA5MLYR-N6E | 8 GB: 2 channels x 2 ranks, 8-bit dies (byte mode) | read 146 / 130 ps, write 148 / 127 ps ([log](results/8gb-board/blob-v1.15.log)) | read 151 / 140 ps, write 149 / 129 ps ([log](results/8gb-board/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board/open-memtest.log)); Linux (7937 MB) from RAM, and from the board's UFS with the trainer and U-Boot loaded over USB; `stress-ng` 30 min on the installed system | no |
+| 8 GB board, second revision | Rayson RS2G32LO5D4FDB-31BT | 8 GB: 2 channels x 2 ranks, 16-bit dies | not measured | read 154 / 138 ps, write 152 / 140 ps ([log](results/8gb-board-rev2/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board-rev2/open-memtest.log)); Linux from RAM (7937 MB), `stress-ng` 30 min | no |
+| 8 GB board, third memory IC | SCY SL5D64G32C4A | 8 GB: 2 channels x 2 ranks, 16-bit dies | not measured | read 151 / 140 ps, write 150 / 136 ps ([log](results/8gb-board-scy/open.log)) | full pattern test over 8 GB, 2 passes ([log](results/8gb-board-scy/open-memtest.log)); Linux from RAM (7937 MB), `stress-ng` 30 min | yes |
 
 - Windows are the read and write windows that the PHY found per data line: mean over all lines / narrowest
   line, averaged over several cold runs. On every board each of those runs also passes the trainer's own
   walking-bit and address tests with 0 wrong words (words that read back different from what was written).
   The memory size after "Linux" is what the kernel reports; `stress-ng` ran as
   `--vm 8 --vm-bytes 80% --verify`.
+- "Current code" says whether the board ran the tests of its row again after the last changes of the
+  training code. The window numbers and the logs in `results/` are from builds before those changes on every
+  board; [docs/status.md](docs/status.md#which-code-was-tested-on-which-board) lists what changed and which
+  test ran with which code.
 - 5472 Mbit/s is above the 4800 Mbit/s that the TRM states as the maximum for LPDDR5 (Part 2, 7.1 and
   7.3.2). It is the top set point of the vendor trainer itself on these boards, and the open trainer follows
   it.
-- The numbers in the table and the logs in `results/` are from builds before the last changes
-  (2026-12-29: the repeats of failed PRBS runs and the fixes listed in [docs/status.md](docs/status.md)).
-  The console lines of those logs differ from the current ones in the timer line, the ZQ lines and the end
-  of the prbs lines.
-- With the current code both trainers went through the same tests on the ROCK 4D and on the 8 GB board with
-  the third memory IC: 100 cold starts, tinymembench and STREAM in Linux, one hour of stressapptest and one
-  of memtester. Neither failed; the numbers are in [results/comparison/README.md](results/comparison/README.md).
-- Tested with the current code: the ROCK 4D (100 cold runs, the full pattern test, the retention check,
-  Linux from RAM with `stress-ng` 2 min) and the 8 GB board with the third memory IC (100 cold runs, the
-  full pattern test with 2 passes, Linux from RAM with `stress-ng` 30 min). Not tested with it: the first
-  8 GB board and its second revision.
-- The first 8 GB board's windows, pattern test and 30 min stress are older still: they were measured before
-  the changes made for the ROCK 4D. On 2026-12-28 it was re-tested in short form with the payload of
-  that day: it trains, the address test finds 0 wrong words, Linux boots from RAM and from UFS, `stress-ng`
-  2 min passes, windows read 152 / 140 ps and write 149 / 133 ps.
-- All four boards ran on the drive strength, termination and reference voltage settings of the first 8 GB
-  board.
+- All boards ran on the drive strength, termination and reference voltage settings of the first 8 GB board.
 
 How the numbers were taken, the comparisons line by line, and what each test does:
 [results/README.md](results/README.md).
 
-## What it does
+## How it works
 
 The payload is about 31 KB of C and a little assembly, with no dependencies. The boot ROM loads it into SRAM
-as the first loader stage ("0x471"), calls it at EL3, and after its return loads the next stage into DRAM. In
-between it:
+as the first loader stage ("0x471"), calls it at EL3, and after its return loads the next stage into DRAM.
+The blocks are the steps of one run, in order, with the source file of each:
 
-1. starts a console and a timer and prints the state it found,
-2. prepares the SoC blocks around the memory controllers,
-3. initialises both channels at 528 MHz and detects the memory: channels, ranks, die width, density,
-4. initialises again at 2736 MHz with timings for what it found,
-5. trains: read-delay sweep, read and write training per rank, PRBS fine tuning (a failed PRBS run is
-   repeated), reference voltage scans of receivers and memory, receiver offset and duty searches,
-6. sets the refresh timing for the memory size and starts the PHY's periodic write training,
-7. writes the address decoding of the two channels and the memory description for the next stages,
-8. tests the memory: walking bits after training, an address-in-address test over everything at the end.
+```mermaid
+flowchart TB
+    start === a1 ~~~ init === a2 ~~~ train === a3 ~~~ finish
+    a1["▼"]:::arrow
+    a2["▼"]:::arrow
+    a3["▼"]:::arrow
+    classDef arrow fill:none,stroke:none,font-size:56px,line-height:46px
 
-A run takes about 0.75 s on the 8 GB board, measured by `tools/run.py` from the start of the USB upload to the
-return to the boot ROM. [docs/how-it-works.md](docs/how-it-works.md) follows the code through every step,
-with the TRM section each step implements and what is taken from the vendor trainer's behaviour instead.
+    subgraph start ["<b>Start</b>"]
+        direction LR
+        rom(["<b>Boot ROM</b><br/>loads the payload<br/>(0x471) into SRAM<br/>and calls it at EL3"])
+        entry["<b>Entry</b><br/>own stack,<br/>exception vectors<br/><code>start.S</code>, <code>exc.c</code>,<br/><code>link.ld</code>"]
+        cons["<b>Console and timer</b><br/>UART0, 24 MHz counter,<br/>instruction cache<br/><code>uart.c</code>, <code>timer.c</code>,<br/><code>main.c</code>"]
+        survey["<b>Survey</b><br/>read-only dump<br/>of the DDR blocks<br/><code>survey.c</code>"]
+        rom --> entry --> cons --> survey
+    end
+
+    subgraph init ["<b>Initialisation and detection</b>"]
+        direction LR
+        soc["<b>SoC preparation</b><br/>firewall and GRF<br/>writes, plain address<br/>map, DDR pads out<br/>of retention<br/><code>soc_prepare()</code><br/>in <code>lp5init.c</code>"]
+        init0["<b>Initialisation,<br/>detection pass</b><br/>both channels<br/>at 528 MHz, for an<br/>assumed memory<br/><code>lp5_init(0)</code><br/>in <code>lp5init.c</code>"]
+        det["<b>Detection</b><br/>channels, ranks,<br/>die width and density,<br/>read from the<br/>mode registers<br/><code>lp5_detect()</code><br/>in <code>train.c</code>"]
+        init1["<b>Initialisation,<br/>final pass</b><br/>again from the reset,<br/>at 2736 MHz, for the<br/>detected memory<br/><code>lp5_init(1)</code><br/>in <code>lp5init.c</code>, values:<br/><code>tools/gen_point.py</code>"]
+        soc --> init0 --> det --> init1
+    end
+
+    subgraph train ["<b>Training and tuning</b>"]
+        direction LR
+        t1["<b>Training</b><br/>per channel:<br/>read-delay sweep,<br/>read training,<br/>write training"]
+        t2["<b>PRBS fine tuning</b><br/>delays moved to the<br/>centre of the eye;<br/>a failed run<br/>is repeated"]
+        t3["<b>Walking-bit test</b><br/>at the start<br/>of each channel"]
+        t4["<b>Tuning</b><br/>reference voltages<br/>of receivers and<br/>memory, receiver<br/>offset and duty"]
+        t5["<b>Run-time settings</b><br/>refresh timing for<br/>the memory size,<br/>periodic write<br/>training on"]
+        t1 --> t2 --> t3 --> t4 --> t5
+    end
+
+    subgraph finish ["<b>Hand-over, test and return</b>"]
+        direction LR
+        t6["<b>Hand-over</b><br/>address map of the<br/>two channels, memory<br/>description in the<br/>OS registers<br/><code>handover()</code><br/>in <code>train.c</code>"]
+        t7["<b>Address test</b><br/>over all of<br/>the memory<br/><code>addr_test()</code><br/>in <code>train.c</code>"]
+        ret["<b>Return<br/>to the boot ROM</b><br/>0: the memory works<br/>1, 6, 7 or 0xe0+n:<br/>a step failed, FAIL<br/>line on the console<br/><code>main.c</code>,<br/><code>bail()</code> in <code>start.S</code>"]
+        next(["<b>Boot ROM</b><br/>after a 0: loads the<br/>next stage (0x472)<br/>into DRAM<br/>and starts it"])
+        t6 --> t7 --> ret --> next
+    end
+
+    linkStyle 0,2,4 stroke-width:8px
+```
+
+Everything from "Training" to "Address test" is `train_and_test()` in `src/train.c`.
+
+A run takes 0.6 to 0.75 s, measured by `tools/run.py` from the start of the USB upload to the return to the
+boot ROM. [docs/how-it-works.md](docs/how-it-works.md) follows the code through every step, with the TRM
+section each step implements and what is taken from the vendor trainer's behaviour instead.
 
 ## Warnings
 
@@ -139,10 +214,10 @@ All targets and build options: [docs/testing.md](docs/testing.md).
 
 ## Where the knowledge comes from
 
-Until 2026-12-26 the work used documents and open-source code only: the public RK3576 TRM, LPDDR5
-datasheets, and open code such as U-Boot, Linux and TF-A. In that time Rockchip's trainer was only run,
-unchanged, and its console output read. From 2026-12-26 on Rockchip's `ddr-v1.15` trainer was studied as
-well: its disassembly, and the register writes it makes on hardware. The notes from that study are in
+At first the work used documents and open-source code only: the public RK3576 TRM, LPDDR5 datasheets, and
+open code such as U-Boot, Linux and TF-A. In that phase Rockchip's trainer was only run, unchanged, and its
+console output read. In the second phase Rockchip's `ddr-v1.15` trainer was studied as well: its
+disassembly, and the register writes it makes on hardware. The notes from that study are in
 `research/blob/` and the recorded writes in `traces/`. Rockchip's binary, its disassembly, the TRM and the
 datasheets are not part of this repository. The sources are listed in
 [research/SOURCES.md](research/SOURCES.md).

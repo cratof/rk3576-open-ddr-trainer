@@ -15,6 +15,60 @@ from the vendor trainer's behaviour where the TRM says nothing or the code does 
 
 What is not done and what is untested: [status.md](status.md).
 
+## Overview
+
+The steps of one run, in order, with the source file of each. "Start" is section 1 of this document,
+"Initialisation and detection" sections 2 to 5, "Training and tuning" section 6, and "Hand-over, test and
+return" sections 6 and 7. Everything from "Training" to "Address test" is `train_and_test()` in `train.c`.
+
+```mermaid
+flowchart TB
+    start === a1 ~~~ init === a2 ~~~ train === a3 ~~~ finish
+    a1["▼"]:::arrow
+    a2["▼"]:::arrow
+    a3["▼"]:::arrow
+    classDef arrow fill:none,stroke:none,font-size:56px,line-height:46px
+
+    subgraph start ["<b>Start</b>"]
+        direction LR
+        rom(["<b>Boot ROM</b><br/>loads the payload<br/>(0x471) into SRAM<br/>and calls it at EL3"])
+        entry["<b>Entry</b><br/>own stack,<br/>exception vectors<br/><code>start.S</code>, <code>exc.c</code>,<br/><code>link.ld</code>"]
+        cons["<b>Console and timer</b><br/>UART0, 24 MHz counter,<br/>instruction cache<br/><code>uart.c</code>, <code>timer.c</code>,<br/><code>main.c</code>"]
+        survey["<b>Survey</b><br/>read-only dump<br/>of the DDR blocks<br/><code>survey.c</code>"]
+        rom --> entry --> cons --> survey
+    end
+
+    subgraph init ["<b>Initialisation and detection</b>"]
+        direction LR
+        soc["<b>SoC preparation</b><br/>firewall and GRF<br/>writes, plain address<br/>map, DDR pads out<br/>of retention<br/><code>soc_prepare()</code><br/>in <code>lp5init.c</code>"]
+        init0["<b>Initialisation,<br/>detection pass</b><br/>both channels<br/>at 528 MHz, for an<br/>assumed memory<br/><code>lp5_init(0)</code><br/>in <code>lp5init.c</code>"]
+        det["<b>Detection</b><br/>channels, ranks,<br/>die width and density,<br/>read from the<br/>mode registers<br/><code>lp5_detect()</code><br/>in <code>train.c</code>"]
+        init1["<b>Initialisation,<br/>final pass</b><br/>again from the reset,<br/>at 2736 MHz, for the<br/>detected memory<br/><code>lp5_init(1)</code><br/>in <code>lp5init.c</code>, values:<br/><code>tools/gen_point.py</code>"]
+        soc --> init0 --> det --> init1
+    end
+
+    subgraph train ["<b>Training and tuning</b>"]
+        direction LR
+        t1["<b>Training</b><br/>per channel:<br/>read-delay sweep,<br/>read training,<br/>write training"]
+        t2["<b>PRBS fine tuning</b><br/>delays moved to the<br/>centre of the eye;<br/>a failed run<br/>is repeated"]
+        t3["<b>Walking-bit test</b><br/>at the start<br/>of each channel"]
+        t4["<b>Tuning</b><br/>reference voltages<br/>of receivers and<br/>memory, receiver<br/>offset and duty"]
+        t5["<b>Run-time settings</b><br/>refresh timing for<br/>the memory size,<br/>periodic write<br/>training on"]
+        t1 --> t2 --> t3 --> t4 --> t5
+    end
+
+    subgraph finish ["<b>Hand-over, test and return</b>"]
+        direction LR
+        t6["<b>Hand-over</b><br/>address map of the<br/>two channels, memory<br/>description in the<br/>OS registers<br/><code>handover()</code><br/>in <code>train.c</code>"]
+        t7["<b>Address test</b><br/>over all of<br/>the memory<br/><code>addr_test()</code><br/>in <code>train.c</code>"]
+        ret["<b>Return<br/>to the boot ROM</b><br/>0: the memory works<br/>1, 6, 7 or 0xe0+n:<br/>a step failed, FAIL<br/>line on the console<br/><code>main.c</code>,<br/><code>bail()</code> in <code>start.S</code>"]
+        next(["<b>Boot ROM</b><br/>after a 0: loads the<br/>next stage (0x472)<br/>into DRAM<br/>and starts it"])
+        t6 --> t7 --> ret --> next
+    end
+
+    linkStyle 0,2,4 stroke-width:8px
+```
+
 ## Source files
 
 | File | What it holds |

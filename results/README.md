@@ -13,7 +13,7 @@ without files.
 |---|---|---|
 | `rock-4d/` | Radxa ROCK 4D, 4 GB, SK hynix H58G56BK7BX068 | three logs; `margins/`: five captures of each trainer |
 | `8gb-board/` | 8 GB board, SK hynix H9JCNNNFA5MLYR-N6E | three logs; `margins-20261226/`: five captures of the vendor trainer and nine of ours; `margins-20261228/`: four of ours |
-| `8gb-board-rev2/` | second revision of the 8 GB board, RS2G32LO5D4FDB-31BT | two logs; `margins/`: four captures of ours |
+| `8gb-board-rev2/` | second revision of the 8 GB board, Rayson RS2G32LO5D4FDB-31BT | two logs; `margins/`: four captures of ours |
 | `8gb-board-scy/` | 8 GB board with a third memory IC, SCY SL5D64G32C4A | two logs; `margins/`: four captures of ours |
 | `comparison/` | ROCK 4D and the 8 GB board with the third memory IC | both trainers under the same tests, with the current code: cold starts, speed in Linux, one-hour stress tests. Its own [README](comparison/README.md) |
 
@@ -115,7 +115,7 @@ only where a fix changes a register.
 Not tested with this code: the first 8 GB board and its second revision, which were not connected. Builds
 for 528 MHz were compiled and not run.
 
-The same day both trainers were run through the same tests on these two boards, with logs:
+Both trainers were also run through the same tests on these two boards, with logs:
 [comparison/README.md](comparison/README.md). In short: 100 of 100 cold starts pass with either trainer, one
 hour of stressapptest and one hour of memtester find no error with either, copy and fill speeds in Linux are
 the same within 0.5 %, and a single random read is about 6 ns faster behind the open trainer because it leaves
@@ -229,7 +229,7 @@ not reproduced.
 
 ## Second revision of the 8 GB board
 
-A later revision of the 8 GB board with another memory IC (RS2G32LO5D4FDB-31BT: two ranks per channel, 16-bit
+A later revision of the 8 GB board with another memory IC (Rayson RS2G32LO5D4FDB-31BT: two ranks per channel, 16-bit
 dies, where the first revision's SK hynix part has byte-mode dies). Tested on 2026-12-28 with `914c8aa`,
 unchanged: the trainer detects the configuration itself and uses the first revision's drive and termination
 settings. The vendor trainer was not run on this board.
