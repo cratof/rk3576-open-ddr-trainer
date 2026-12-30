@@ -9,6 +9,7 @@ hold only what it wrote where, and from which code address.
 | `blob-v1.15-writes-full.txt` | 8 GB board, SK hynix H9JCNNNFA5MLYR-N6E, 2 channels x 2 ranks, byte mode | 2026-12-26 | the whole run, from entry to the return to the boot ROM | 25602 |
 | `blob-v1.15-writes-to-mrr53.txt` | the same board | 2026-12-26, an earlier run | from entry to the trainer's 53rd mode register read: the read of MR5 in the final pass at 2736 MHz, after the first read and write training of both channels | 3210 |
 | `blob-v1.15-writes-rock4d.txt` | Radxa ROCK 4D, SK hynix H58G56BK7BX068, 2 channels x 1 rank, 16-bit dies | 2026-12-28 | the whole run | 21666 |
+| `blob-v1.15-writes-sige5.txt` | ArmSoM Sige5, LPDDR4X (manufacturer ID 0x13 in MR5), 2 channels x 2 ranks, byte mode | 2026-12-30 | the whole run | 23330 |
 
 ## How they were recorded
 
@@ -23,7 +24,9 @@ performs the store itself over SWD and lets the core continue after the instruct
 
 Reads are not recorded, and neither are writes outside these ranges (the UART, SRAM, DRAM). Every write costs
 about 0.1 s, so a full run took 43 minutes on the 8 GB board and 36 minutes on the ROCK 4D. The trainer still
-completed: both full traces end with its last console line (`out`) and the return to the boot ROM.
+completed: both full traces end with its last console line (`out`) and the return to the boot ROM. The Sige5
+was recorded through another debug adapter, at about 0.2 s per write: 79 minutes, and the trainer completed
+there too.
 
 The short trace was recorded with a mark on the trainer's mode register read function (`0x3ff83c40`) and a
 stop at its 53rd call.
@@ -65,3 +68,6 @@ has the rule.
 - `research/blob-sequence.md` and the notes in `research/blob/` describe the trainer with reference to the two
   traces of the 8 GB board.
 - `docs/rock4d.md` describes what the ROCK 4D trace showed.
+- `docs/lpddr4.md` describes what the Sige5 trace showed, and `src/lp4init.c` holds register values read off
+  it. In all traces the trainer first tries LPDDR4X; on the Sige5 that try succeeds, at line 525, and the
+  final pass at 2112 MHz starts at line 1030.

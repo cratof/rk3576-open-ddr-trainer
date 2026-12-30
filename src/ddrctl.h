@@ -55,6 +55,12 @@
 #define  RFSHSET1TMG2_T_PBR2PBR_SHIFT		16
 #define  RFSHSET1TMG2_T_PBR2PBR_MASK		(0xffu << 16)
 
+/*
+ * INITMR3 of timing set 0, for LPDDR4: [31:16] the value of MR22, [15:0] that of MR14. Written in a programming
+ * window like DFITMG0, as the vendor trainer does.
+ */
+#define INITMR3			0x0050c
+#define  INITMR3_MR14_MASK			0xffffu
 /* ZQSET1TMG1 of timing set f: [19:0] t_zq_short_interval_x1024, [29:20] t_zq_reset_nop. */
 #define ZQSET1TMG1(f)		(0x00804 + 0x100000 * (f))
 

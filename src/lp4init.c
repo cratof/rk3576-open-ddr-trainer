@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright (C) 2026 Minnie Mann */
 /*
- * LPDDR4X initialisation of both memory channels. Work in progress: one point, CK 528 MHz, with values that
- * are not computed yet.
+ * LPDDR4X initialisation of both memory channels. Work in progress (docs/lpddr4.md): the detection pass at
+ * CK 528 MHz and the final pass at 2112 MHz, with register values that are not computed yet.
  *
  * trainer_main() comes here when lp5_detect() got no answer on channel 0. The frame is the one of lp5init.c,
  * and the steps that are the same for both memory types are its functions (init.h). What differs is in this
@@ -11,15 +11,17 @@
  *   - The PHY runs in clock mode 1 (clk_dfi : CK : DQS = 1:2:2) and the controller with MSTR0.lpddr4.
  *   - The controller does the memory init itself, with the mode registers 1, 2, 3 and 13 from INITMR0 and
  *     INITMR1: MRCTRL0.sw_init_int is not set, and there is no chip select pulse from the GRF.
- *   - Software then writes MR11, MR12 and MR22 into frequency set point 0 while the memory works from set
- *     point 1 (MR13 OP[7] = 1), and moves the memory to set point 0 (MR13 = 0) after the switch to the PLL.
+ *   - Software then writes MR11, MR12, MR14 and MR22 into frequency set point 0 while the memory works from
+ *     set point 1 (MR13 OP[7] = 1), and moves the memory to set point 0 (MR13 = 0) after the switch to the
+ *     PLL. That is how the memory gets to 2112 MHz with termination: there is no pass at a lower frequency
+ *     in between. (The vendor trainer writes MR14 there in its final pass only.)
  *   - ZQCTL0.zq_resistor_shared is set. The ZQ calibration of the PHY comes before the switch to the PLL and
  *     the ZQ command to the memory after it.
  *   - The switch to the PLL does not reset the PHY's clock divider.
  *
- * The values. lp4_points[] has the registers of the one point in the layout of struct point
+ * The values. lp4_points[] has the registers of each point in the layout of struct point
  * (build/lp5_point.h), so that the shared functions read them through pt as they do for LPDDR5. They are the
- * values the vendor trainer writes in its LPDDR4X detection pass, copied from the trace: a timing model for
+ * values the vendor trainer writes in its two LPDDR4X passes, copied from the trace: a timing model for
  * LPDDR4X, as tools/lp5model.py is for LPDDR5, is still to be written.
  */
 #include "io.h"
@@ -50,12 +52,24 @@ static const uint16_t lp4_ctl_off[] = {
 #define LP4_MR22		(PT_BYTEMODE ? 0x86u : 0x06u)
 
 /*
- * The point, CK 528 MHz without termination, for 16-bit dies (the detection pass) and for 8-bit dies in byte
- * mode. Byte mode has a longer write recovery time, which is one clock period more in three fields
- * (DRAMSET1TMG0 [31:24], TMG3 [7:0], TMG25 [15:8]), and bit 7 in MR22.
+ * The points. The register values are the ones the vendor trainer writes on an LPDDR4X board with byte-mode
+ * dies; there is no timing model for LPDDR4X yet (docs/lpddr4.md).
+ *
+ * CK 528 MHz without termination exists for 16-bit dies (the detection pass, as in the vendor trainer) and
+ * for byte-mode dies. Byte mode has a longer write recovery time, which is one clock period more in three
+ * fields (DRAMSET1TMG0 [31:24], TMG3 [7:0], TMG25 [15:8]), and bit 7 in MR22.
+ * CK 2112 MHz with termination exists for byte-mode dies only.
+ *
  * INITMR0 = MR1 << 16 | MR2, INITMR1 = MR3 << 16 | MR13, INITMR2 = MR11 << 16 | MR12, INITMR3 = MR22 << 16 |
  * MR14 (TRM, DDRCTL_INITMRn).
  */
+#define LP4_POINT_COMMON \
+	.v_PLL_M = 0x58, .v_CKR = 1, .v_MR3 = 0x31, \
+	.v_CLKMODE = 0x09,			/* ctrl_phy_clk_2x, ctrl_phy_mode 1 */ \
+	.v_GNR_CON0_RESET = 0x44005011, .v_INITTMG0 = 0x00020030, .v_INITTMG1 = 0x00060000, \
+	.v_SCHD_TIME_CON3 = 0x00000080, .v_CAL_CON0 = 0x789606c0, .v_LP_CON0 = 0x000c4440, \
+	.v_ZQ_CON0 = 0xdd807404, .v_ZQ_CON3 = 0x003f3f3f, .v_ZQ_CON5 = 0x073f003f, .v_ZQ_CON6 = 0x00003131, \
+	.v_ZQ_CON9 = 0x00001111, .v_CAL_CON2_ZQ = 0x02001300, .v_TESTILP5_DQS = 0x000145e0
 #define LP4_POINT_528(tmg0, tmg3, tmg25, initmr3, bytemode) { \
 	.ctl = { \
 		tmg0, 0x00000009, 0x82100101, 0x000000c9, 0x00020000, 0x00000204, 0x00000801, 0x00500003, \
@@ -63,24 +77,47 @@ static const uint16_t lp4_ctl_off[] = {
 		0x0a08060a, 0x08070806, 0x00030000, 0x00200004, 0x001600cd, tmg25, 0x00300000, 0x00140009, \
 		0x00310000, 0x0000005c, initmr3, 0x07190204, 0x00100210, 0x0000000d, \
 	}, \
-	.v_FREQ = 528, .v_PLL_M = 0x58, .v_PLL_S = 2, .v_RL = 10, .v_CKR = 1, .v_BYTEMODE = bytemode, \
-	.v_MR1 = 0x14, .v_MR2 = 0x09, .v_MR3 = 0x31, .v_MR11 = 0x00, .v_MR12 = 0x5c, .v_MR14 = 0x5c, \
-	.v_CLKMODE = 0x09,			/* ctrl_phy_clk_2x, ctrl_phy_mode 1 */ \
-	.v_GNR_CON0_RESET = 0x44005011, .v_GNR_CON0 = 0x4000500a, .v_RANK1_CON0 = 0x0002080a, \
-	.v_INITTMG0 = 0x00020030, .v_INITTMG1 = 0x00060000, \
+	LP4_POINT_COMMON, \
+	.v_FREQ = 528, .v_PLL_S = 2, .v_RL = 10, .v_WL = 6, .v_BYTEMODE = bytemode, \
+	.v_MR1 = 0x14, .v_MR2 = 0x09, .v_MR11 = 0x00, .v_MR12 = 0x5c, .v_MR14 = 0x5c, \
+	.v_GNR_CON0 = 0x4000500a, .v_RANK1_CON0 = 0x0002080a, \
 	.v_SCHD_TIME_CON0 = 0x00020146, .v_SCHD_TIME_CON1 = 0x67c28808, .v_SCHD_TIME_CON2 = 0x01818280, \
-	.v_SCHD_TIME_CON3 = 0x00000080, \
-	.v_DVFS_CON = 0x00002210, .v_MDLL_CON0 = 0x2002ef7f, .v_CAL_CON0 = 0x789606c0, .v_CAL_CON2 = 0x04050300, \
-	.v_CAL_CON3 = 0xfc7f9000, .v_LP_CON0 = 0x000c4440, .v_TESTIRCV_CON0 = 0x00080000, \
-	.v_ZQ_CON0 = 0xdd807404, .v_ZQ_CON3 = 0x003f3f3f, .v_ZQ_CON5 = 0x073f003f, .v_ZQ_CON6 = 0x00003131, \
-	.v_ZQ_CON9 = 0x00001111, .v_CAL_CON2_ZQ = 0x02001300, .v_TESTILP5_DQS = 0x000145e0, \
+	.v_DVFS_CON = 0x00002210, .v_MDLL_CON0 = 0x2002ef7f, .v_CAL_CON2 = 0x04050300, \
+	.v_CAL_CON3 = 0xfc7f9000, .v_TESTIRCV_CON0 = 0x00080000, \
 }
-enum { LP4_POINT_16BIT, LP4_POINT_BYTEMODE };
-static const struct point lp4_points[2] = {
+enum { LP4_POINT_16BIT, LP4_POINT_BYTEMODE, LP4_POINT_BYTEMODE_2112, LP4_NPOINTS };
+static const struct point lp4_points[LP4_NPOINTS] = {
 	LP4_POINT_528(0x19161217, 0x000a1c21, 0x00041908, 0x0006005c, 0),
 	LP4_POINT_528(0x1a161217, 0x000a1c22, 0x00041a08, 0x0086005c, 1),
+	{	/* CK 2112 MHz, byte mode: read latency 40, write latency 18; termination in the memory and the PHY */
+		.ctl = {
+			0x46554859, 0x00000014, 0x82100405, 0x00000323, 0x00020000, 0x00000210, 0x00000801, 0x00500003,
+			0x2b5d311a, 0x0000008e, 0x1505d600, 0x00000808, 0x00121080, 0x12283135, 0x0000393d, 0x001e5056,
+			0x27081627, 0x08122012, 0x00040000, 0x1c200004, 0x00550333, 0x00044610, 0x00bf0000, 0x007c003f,
+			0x00310000, 0x00360024, 0x0086000d, 0x07370210, 0x00400840, 0x0000000d,
+		},
+		LP4_POINT_COMMON,
+		.v_FREQ = 2112, .v_PLL_S = 0, .v_RL = 40, .v_WL = 18, .v_BYTEMODE = 1,
+		.v_MR1 = 0x7c, .v_MR2 = 0x3f, .v_MR11 = 0x36, .v_MR12 = 0x24, .v_MR14 = 0x0d,
+		.v_GNR_CON0 = 0x44005028, .v_RANK1_CON0 = 0x00020828,
+		.v_SCHD_TIME_CON0 = 0x00020452, .v_SCHD_TIME_CON1 = 0x67c9d008, .v_SCHD_TIME_CON2 = 0x03c5a780,
+		.v_DVFS_CON = 0x00002840, .v_MDLL_CON0 = 0x2002ef7e, .v_CAL_CON2 = 0x84070300,
+		.v_CAL_CON3 = 0xfc7f9800, .v_TESTIRCV_CON0 = 0x00080033,
+	},
 };
-#define LP4_CAL_CON4		0x0083806fu	/* written with the other PHY registers; LPDDR5 leaves it at reset */
+/*
+ * CAL_CON4 of each point, written with the other PHY registers (LPDDR5 leaves it at reset): at 2112 MHz with
+ * glitch_removal_en (bit 22).
+ */
+static const uint32_t lp4_cal_con4[LP4_NPOINTS] = { 0x0083806f, 0x0083806f, 0x00c3806f };
+
+/* MR11: OP[2:0] the termination of the data lines, OP[6:4] that of the command lines */
+#define LP4_MR11_DQ_ODT_MASK	0x07u
+
+/* Build option: 0 keeps byte-mode dies at 528 MHz too. */
+#ifndef LP4_FULL_SPEED
+#define LP4_FULL_SPEED		1
+#endif
 
 /*
  * Before detection: both channels with two ranks of 17 row bits, 10 column bits and 3 bank bits (LPDDR4 has
@@ -185,7 +222,7 @@ static void lp4_phy_config(const struct chan *c)
 	wr32(p + MDLL_CON0, PT_MDLL_CON0);
 	wr32(p + CAL_CON0, PT_CAL_CON0);
 	wr32(p + CAL_CON2, PT_CAL_CON2);
-	wr32(p + CAL_CON4, LP4_CAL_CON4);
+	wr32(p + CAL_CON4, lp4_cal_con4[pt - lp4_points]);
 	wr32(p + GNR_CON0, PT_GNR_CON0);
 	wr32(p + LP_CON0, PT_LP_CON0);
 	wr32(p + CAL_CON3, PT_CAL_CON3);
@@ -199,7 +236,10 @@ static void lp4_phy_config(const struct chan *c)
 static int lp4_mode_registers(const struct chan *c, const struct lp5_geom *g)
 {
 	const struct { uint8_t ranks, mr, op; } mrs[] = {
-		{ 3, 13, LP4_MR13_FSP1 }, { 1, 11, PT_MR11 }, { 2, 11, PT_MR11 }, { 3, 12, PT_MR12 }, { 3, 22, LP4_MR22 },
+		{ 3, 13, LP4_MR13_FSP1 },
+		/* the command lines are terminated in rank 0 only: rank 1 gets the data line field alone */
+		{ 1, 11, PT_MR11 }, { 2, 11, PT_MR11 & LP4_MR11_DQ_ODT_MASK },
+		{ 3, 12, PT_MR12 }, { 3, 14, PT_MR14 }, { 3, 22, LP4_MR22 },
 	};
 
 	for (unsigned i = 0; i < sizeof(mrs) / sizeof(mrs[0]); i++) {
@@ -222,8 +262,11 @@ int lp4_init(int final)
 {
 	uint32_t pclk;
 
-	/* the detection pass assumes 16-bit dies; both channels use the point for the die width of channel 0 */
-	pt = &lp4_points[final && !geom[0].dbw ? LP4_POINT_BYTEMODE : LP4_POINT_16BIT];
+	/*
+	 * The detection pass assumes 16-bit dies; both channels use the point for the die width of channel 0.
+	 * 16-bit dies stay at 528 MHz: no values for them at 2112 MHz.
+	 */
+	pt = &lp4_points[!final || geom[0].dbw ? LP4_POINT_16BIT : LP4_FULL_SPEED ? LP4_POINT_BYTEMODE_2112 : LP4_POINT_BYTEMODE];
 	mem_lp4 = 1;
 	if (!final) {
 		lp4_assume(&geom[0]);
@@ -290,13 +333,9 @@ int lp4_init(int final)
 		if (wait_bits(ch, c->ctl + STAT, STAT_OPERATING_MODE_MASK, STAT_OPERATING_MODE_NORMAL, "normal operating mode") ||
 		    lp4_mode_registers(c, &geom[ch]) || phy_zq_calibrate(c) || pll_switch(c, 0))
 			return -1;
-		/*
-		 * Set point 0 from here, then MR14, the reference voltage of the memory's data receivers. The vendor
-		 * trainer writes MR14 later, after its first read sweep.
-		 */
-		if (ddrctl_mrw(c->ctl, (1u << geom[ch].ranks) - 1, 13, LP4_MR13_FSP0, 0) ||
-		    ddrctl_mrw(c->ctl, (1u << geom[ch].ranks) - 1, 14, PT_MR14, 0)) {
-			print("FAIL init ch%d: MR13 or MR14 write\n", ch);
+		/* set point 0 from here: the values written above, at the new clock */
+		if (ddrctl_mrw(c->ctl, (1u << geom[ch].ranks) - 1, 13, LP4_MR13_FSP0, 0)) {
+			print("FAIL init ch%d: MR13 write\n", ch);
 			return -1;
 		}
 		if (mem_zq_calibrate(c))

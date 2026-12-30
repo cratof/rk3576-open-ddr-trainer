@@ -334,11 +334,14 @@ static int wr_train_high(int ch, uint32_t phy, unsigned ranks)
 	 * TRM, if PRBS write training follows: wrtrn_cyc_th = ctrl_lock_value / 4, read with the DLL clock gated.
 	 * Bits 10:2 of the lock value are copied in place. Bit 10 lands in binary_en, as in the vendor trainer; the
 	 * lock value stays below 0x400 at the frequencies of this function.
+	 * Not for LPDDR4X: there the vendor trainer leaves wrtrn_cyc_th at 31 and the DLL gated.
 	 */
-	wr32(phy + MDLL_CON0, rd32(phy + MDLL_CON0) | MDLL_CON0_CLKM_CG_EN_SW);
-	wr32(phy + CAL_CON5, (rd32(phy + CAL_CON5) & ~(CAL_CON5_BINARY_EN | CAL_CON5_WRTRN_CYC_TH_MASK)) |
-	     (rd32(phy + MDLL_CON1) & (CAL_CON5_BINARY_EN | CAL_CON5_WRTRN_CYC_TH_MASK)));
-	wr32(phy + MDLL_CON0, rd32(phy + MDLL_CON0) & ~MDLL_CON0_CLKM_CG_EN_SW);
+	if (!mem_lp4) {
+		wr32(phy + MDLL_CON0, rd32(phy + MDLL_CON0) | MDLL_CON0_CLKM_CG_EN_SW);
+		wr32(phy + CAL_CON5, (rd32(phy + CAL_CON5) & ~(CAL_CON5_BINARY_EN | CAL_CON5_WRTRN_CYC_TH_MASK)) |
+		     (rd32(phy + MDLL_CON1) & (CAL_CON5_BINARY_EN | CAL_CON5_WRTRN_CYC_TH_MASK)));
+		wr32(phy + MDLL_CON0, rd32(phy + MDLL_CON0) & ~MDLL_CON0_CLKM_CG_EN_SW);
+	}
 	/* TRM: more accesses per code and more patterns make the result stable. Four patterns, num_repeat = 10. */
 	wr32(phy + CAL_CON4, (rd32(phy + CAL_CON4) & ~(CAL_CON4_WRTRN_MULTI_PATTERN | CAL_CON4_NUM_REPEAT_MASK)) |
 	     CAL_CON4_WRTRN_MULTI_PATTERN | 10u << CAL_CON4_NUM_REPEAT_SHIFT);
@@ -566,10 +569,27 @@ static int prbs_run(int ch, uint32_t ctl, uint32_t phy, enum prbs_mode mode, uin
 
 	vtc = rd32(phy + CAL_CON0) & CAL_CON0_CAL_VTC_EN;	/* before train_entry(), which switches it off */
 	train_entry(ctl, phy);
-	wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) &
-	     ~(SCHD_TRAIN_CON0_PHY_WRLVL_EN | SCHD_TRAIN_CON0_PHY_GTTRN_EN | SCHD_TRAIN_CON0_PHY_RDTRN_EN |
-	       SCHD_TRAIN_CON0_PHY_WRTRN_EN));
-	wr32(phy + PRBS_CON0, (rd32(phy + PRBS_CON0) & ~PRBS_CON0_PRBS_WRITE_CYC_EN) | PRBS_CON0_PRBS_MPC_MODE_APB);
+	if (mem_lp4) {
+		/*
+		 * LPDDR4X, all from the vendor trainer: the scheduler holds back four commands; no activate and
+		 * precharge between the FIFO commands (the time between activates is set all the same: 10 ns in
+		 * clock periods, which is twice the TRM's formula for the field, then the enable is cleared); the
+		 * write latency; and the engine runs without PRBS_MPC_MODE_APB and without phy_train_en.
+		 */
+		uint32_t trrd = (PT_FREQ * 10 + 999) / 1000 << PRBS_CON8_PRBS_TRRD_SHIFT;
+
+		wr32(phy + SCHD_CMD_GATING0, rd32(phy + SCHD_CMD_GATING0) | SCHD_CMD_GATING0_PREA | SCHD_CMD_GATING0_ACT |
+		     SCHD_CMD_GATING0_WR | SCHD_CMD_GATING0_RD);
+		wr32(phy + PRBS_CON8, (rd32(phy + PRBS_CON8) & ~PRBS_CON8_PRBS_TRRD_MASK) | trrd);
+		wr32(phy + PRBS_CON8, rd32(phy + PRBS_CON8) & ~PRBS_CON8_PRBS_DRAM_ACT_ENABLE);
+		wr32(phy + PRBS_CON1, (rd32(phy + PRBS_CON1) & ~PRBS_CON1_PRBS_WRLAT_MASK) | PT_WL << PRBS_CON1_PRBS_WRLAT_SHIFT);
+		wr32(phy + PRBS_CON0, rd32(phy + PRBS_CON0) & ~(PRBS_CON0_PRBS_WRITE_CYC_EN | PRBS_CON0_PRBS_MPC_MODE_APB));
+	} else {
+		wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) &
+		     ~(SCHD_TRAIN_CON0_PHY_WRLVL_EN | SCHD_TRAIN_CON0_PHY_GTTRN_EN | SCHD_TRAIN_CON0_PHY_RDTRN_EN |
+		       SCHD_TRAIN_CON0_PHY_WRTRN_EN));
+		wr32(phy + PRBS_CON0, (rd32(phy + PRBS_CON0) & ~PRBS_CON0_PRBS_WRITE_CYC_EN) | PRBS_CON0_PRBS_MPC_MODE_APB);
+	}
 
 	/* wr = 0: read runs, wr = 1: write runs */
 	for (int wr = mode == PRBS_MEASURE_WR; wr < (mode == PRBS_MEASURE_RD ? 1 : 2); wr++) {
@@ -588,7 +608,8 @@ static int prbs_run(int ch, uint32_t ctl, uint32_t phy, enum prbs_mode mode, uin
 
 				wr32(phy + PRBS_CON1, (rd32(phy + PRBS_CON1) & ~PRBS_CON1_PRBS_CS_MASK) |
 				     1u << (PRBS_CON1_PRBS_CS_SHIFT + r));
-				wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) | SCHD_TRAIN_CON0_PHY_TRAIN_EN);
+				if (!mem_lp4)
+					wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) | SCHD_TRAIN_CON0_PHY_TRAIN_EN);
 				wr32(phy + PRBS_CON0, rd32(phy + PRBS_CON0) |
 				     (wr ? PRBS_CON0_PRBS_WRITE_START : PRBS_CON0_PRBS_READ_START));
 				done = 1;
@@ -601,7 +622,8 @@ static int prbs_run(int ch, uint32_t ctl, uint32_t phy, enum prbs_mode mode, uin
 				     ~(wr ? PRBS_CON0_PRBS_WRITE_START : PRBS_CON0_PRBS_READ_START));
 				s = rd32(phy + (wr ? PRBS_CON3 : PRBS_CON2));
 				left = rd32(phy + PRBS_CON6); right = rd32(phy + PRBS_CON7);
-				wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) & ~SCHD_TRAIN_CON0_PHY_TRAIN_EN);
+				if (!mem_lp4)
+					wr32(phy + SCHD_TRAIN_CON0, rd32(phy + SCHD_TRAIN_CON0) & ~SCHD_TRAIN_CON0_PHY_TRAIN_EN);
 				ok = done;
 				for (int b = 0; b < 2; b++) {
 					uint32_t f = s >> 16 * b;
@@ -785,10 +807,16 @@ static unsigned rd_width(uint32_t phy, unsigned idx)
 }
 
 /* The memory's reference for the data lines, MR14 and MR15: 10 % of VDDQ plus 0.5 % per code, up to 73.5 %. */
-#define MR14_TO_VREF(code)	((code) * 5 + 100)	/* in 0.1 % of VDDQ */
-#define VREF_TO_MR14(v)		(((v) - 100) / 5)
-#define TX_VREF_MIN		100
-#define TX_VREF_MAX		735
+/*
+ * The memory's reference for its data receivers, MR14, in 0.1 % of VDDQ.
+ * LPDDR5: 10 % plus 0.5 % per code. LPDDR4X (JESD209-4-1): OP[5:0] is the code in steps of 0.6 % and OP[6] the
+ * range: 15.0 % at code 0 in range 0, 32.9 % in range 1. Codes are made for range 0 only, up to its last code
+ * 50 (45 %), and rounded down, which gives the codes the vendor trainer writes.
+ */
+#define MR14_TO_VREF(code)	(mem_lp4 ? ((code) & 0x40 ? 329u : 150u) + 6 * ((code) & 0x3f) : (code) * 5 + 100)
+#define VREF_TO_MR14(v)		(mem_lp4 ? ((v) - 150) / 6 : ((v) - 100) / 5)
+#define TX_VREF_MIN		(mem_lp4 ? 150 : 100)
+#define TX_VREF_MAX		(mem_lp4 ? 450 : 735)
 
 #define RX_EYE_MIN		25	/* read eye in fine steps that a receiver reference must give on every byte */
 #define TX_VREF_SPAN		100	/* the memory's reference is tried this far up and down, in 0.1 % of VDDQ */
@@ -798,10 +826,13 @@ static unsigned rd_width(uint32_t phy, unsigned idx)
 /*
  * Write the value op to MR14 and MR15, the memory's reference for the data lines of byte 0 and of byte 1, on
  * all ranks. Returns 0, or -1 with a FAIL line if the controller does not send a write.
+ *
+ * LPDDR4X has one reference for both bytes, MR14; its MR15 is something else (an invert mask for the read
+ * calibration pattern) and is left alone. The vendor trainer writes the code to MR15 there as well.
  */
 static int tx_vref_write(int ch, uint32_t ctl, unsigned op14, unsigned op15)
 {
-	if (!ddrctl_mrw(ctl, ALL_RANKS, 14, op14, 0) && !ddrctl_mrw(ctl, ALL_RANKS, 15, op15, 0))
+	if (!ddrctl_mrw(ctl, ALL_RANKS, 14, op14, 0) && (mem_lp4 || !ddrctl_mrw(ctl, ALL_RANKS, 15, op15, 0)))
 		return 0;
 	print("FAIL tune ch%d: the controller does not send the write of MR14 and MR15 (%x, %x)\n", ch, op14, op15);
 	return -1;
@@ -919,6 +950,16 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 	/* both ranks get the value of rank 0, as in the vendor trainer; that of rank 1 is only printed */
 	if (tx_vref_write(ch, ctl, VREF_TO_MR14(tx[0]), VREF_TO_MR14(tx[0])))
 		return -1;
+	/*
+	 * LPDDR4X: the new MR14 also goes to the controller's copy, INITMR3 [15:0], as in the vendor trainer. (The
+	 * controller wrote the memory's mode registers from these copies in its init.)
+	 */
+	if (mem_lp4) {
+		ddrctl_sw_done(ctl, 0);
+		wr32(ctl + INITMR3, (rd32(ctl + INITMR3) & ~INITMR3_MR14_MASK) | VREF_TO_MR14(tx[0]));
+		if (window_close(ch, ctl, "MR14 in INITMR3"))
+			return -1;
+	}
 
 	/* 4. "DQ roc": all 8 x 8 pairs on all lines at once, a read training of rank 0 for each */
 	for (int i = 0; i < RX_LINES; i++) {

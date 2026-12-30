@@ -7,24 +7,41 @@ LPDDR4X is tried only when no LPDDR5 memory answers.
 
 On an ArmSoM Sige5 (8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies), loaded over USB in Maskrom mode:
 
-- init of both channels at CK 528 MHz, without termination;
-- detection: ranks, density and die width from MR8, into the same `geom[]` as for LPDDR5;
-- the low-frequency write training (`wr_train_low()`), the walking-bit test, the hand-over (address map and
-  OS registers, same values as the vendor trainer leaves) and the address test over all 8192 MB;
-- the full pattern test (`MEMTEST_FULL=1`): 8192 MB, 0 wrong words.
+- detection at CK 528 MHz without termination: ranks, density and die width from MR8, into the same `geom[]`
+  as for LPDDR5;
+- init of both channels at CK 2112 MHz (4224 Mbit/s), the frequency the vendor trainer uses on this board, with
+  termination in the memory and in the PHY;
+- read training, write training and the PRBS fine tuning of both ranks; the read delay found is the vendor
+  trainer's (`ttot 16`);
+- the tuning of the reference voltages and of the receivers (`tune_channel()`), with results next to the
+  vendor trainer's on the same board: receiver reference 24.1 to 25.8 % (vendor 24.9 and 25.8 %), strobe
+  receiver reference 28.2 to 30.7 % (27.8 and 29.6 %), the memory's reference 24.8 or 25.8 % (25.8 %);
+- ten cold starts in a row pass;
+- the walking-bit test, the hand-over (address map and OS registers, same values as the vendor trainer leaves)
+  and the address test over all 8192 MB;
+- the full pattern test (`MEMTEST_FULL=1`): 8192 MB, 0 wrong words, at 2112 MHz with and without the tuning
+  and at 528 MHz;
+- `EXTRA=-DLP4_FULL_SPEED=0` builds a trainer that stays at 528 MHz, with the low-frequency write training.
 
-After such a run the controller's registers equal the 528 MHz set the vendor trainer leaves on the same board,
-except for the low-power settings this trainer does not make for LPDDR5 either (`PWRCTL`, `PWRTMG`).
+After a run the controller's registers equal the set the vendor trainer leaves for the same frequency, except
+for:
+
+- the low-power settings this trainer does not make for LPDDR5 either (`PWRCTL`, and `PWRTMG` at 528 MHz);
+- MR14 in `INITMR3`, a result of the tuning;
+- `DRAMSET1TMG14.t_xsr` at 2112 MHz: 0x260 here, which is the refresh time of the density plus 7.5 ns; the
+  vendor trainer leaves 0x360, the low 8 bits of that value under the upper bits of its start value.
 
 ## What is missing
 
-- **Any frequency above 528 MHz.** The vendor trainer runs this board at CK 2112 MHz. That needs termination,
-  the training steps of that speed, and the move of the memory to the new frequency through its frequency set
-  points. Not studied yet.
-- **A timing model.** The register values of the one point are copied from the vendor trainer's writes
+- **A timing model.** The register values of the points are copied from the vendor trainer's writes
   (`lp4_points[]` in `src/lp4init.c`). An LPDDR4 counterpart of `tools/lp5model.py` is to compute them.
+- **16-bit dies above 528 MHz.** The vendor trainer's values for 2112 MHz were recorded on byte-mode dies, which
+  have other latencies. A board with 16-bit dies is brought up at 528 MHz.
+- **Other frequencies.** The vendor trainer also prepares 1068 and 1560 MHz for frequency scaling.
 - **Other geometries.** Only two ranks with equal row bits: the address map for one rank is not known
-  (`lp4_ctl_addrmap()`). 16-bit dies were not on the bench; the detection pass runs with their values.
+  (`lp4_ctl_addrmap()`).
+- **Other boards.** Drive strength, termination and reference voltages are the vendor trainer's values for
+  this one board.
 - **LPDDR4 with 1.1 V signalling** (not LPDDR4X): no board, nothing done.
 - **A boot of the next stage.** U-Boot and Linux were not started on the Sige5 after this trainer.
 
@@ -46,8 +63,10 @@ except for the low-power settings this trainer does not make for LPDDR5 either (
 
 ## How the LPDDR4X init differs from the LPDDR5 init
 
-All from the vendor trainer's sequence (`research/lpddr4/first-look.md`; its LPDDR4X attempt is also at the
-start of every trace in `traces/`, because it tries LPDDR4X before LPDDR5):
+All from the vendor trainer's sequence on the Sige5, `traces/blob-v1.15-writes-sige5.txt`, compared line by
+line with its LPDDR5 traces: the code addresses are the same, so every difference is a value or a branch.
+(Its LPDDR4X attempt is also at the start of every LPDDR5 trace, because it tries LPDDR4X first.) Everything
+else in init, training and tuning is the same for both memory types:
 
 | Step | LPDDR5 | LPDDR4X |
 |---|---|---|
@@ -59,6 +78,10 @@ start of every trace in `traces/`, because it tries LPDDR4X before LPDDR5):
 | Switch to the PLL | with a reset of the PHY's clock divider | without |
 | PHY registers | WCK settings, `LP5_MR_OP0..2` | `LP4_MR_OP0`/`1`, `CAL_CON4` |
 | Read-delay sweep | `dfi_t_rddata_en` = (read latency + value) x CK ratio | read latency - 3 + value |
+| Mode register 11 | one value | rank 1 gets the data line field only: the command lines are terminated in rank 0 |
+| Write training above 532 MHz | `CAL_CON5.wrtrn_cyc_th` from the DLL's lock value | stays at 31 |
+| PRBS fine tuning | through the memory's FIFO with `PRBS_MPC_MODE_APB` and `phy_train_en` | without both; `SCHD_CMD_GATING0`, `PRBS_CON8` and the write latency in `PRBS_CON1` are set first |
+| The memory's reference for its data receivers | MR14 and MR15, 0.5 % of VDDQ per code | MR14 alone, 0.6 % per code from 15 %; the result also goes to `INITMR3`. (The vendor trainer writes the code to MR15 too, which is another register in LPDDR4; this trainer does not.) |
 
 ## Tests
 

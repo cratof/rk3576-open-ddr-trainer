@@ -307,6 +307,17 @@
  */
 
 /* PRBS_CON0: start and status. */
+/* SCHD_CMD_GATING0: commands the PHY's scheduler does not send when "scheduler_sw_mode is enabled" (TRM). */
+#define SCHD_CMD_GATING0	0xaec
+#define  SCHD_CMD_GATING0_PREA			(1u << 19)	/* precharge all */
+#define  SCHD_CMD_GATING0_ACT			(1u << 15)	/* activate */
+#define  SCHD_CMD_GATING0_WR			(1u << 14)	/* write */
+#define  SCHD_CMD_GATING0_RD			(1u << 12)	/* read */
+/* PRBS_CON8: activate and precharge commands between the FIFO commands of a PRBS run. */
+#define PRBS_CON8		0x6a4
+#define  PRBS_CON8_PRBS_DRAM_ACT_ENABLE		(1u << 31)	/* reset value 1 */
+#define  PRBS_CON8_PRBS_TRRD_SHIFT		16		/* [20:16] prbs_tRRD: time between two activates */
+#define  PRBS_CON8_PRBS_TRRD_MASK		(0x1fu << 16)
 #define PRBS_CON0		0x684
 #define  PRBS_CON0_PRBS_DONE			(1u << 0)	/* read only */
 #define  PRBS_CON0_PRBS_READ_START		(1u << 1)
@@ -320,6 +331,8 @@
 #define PRBS_CON1		0x688
 #define  PRBS_CON1_PRBS_TRDDATA_EN_ADJ_SHIFT	5		/* [8:5] prbs_trddata_en_adj */
 #define  PRBS_CON1_PRBS_TRDDATA_EN_ADJ_MASK	(0xfu << 5)
+#define  PRBS_CON1_PRBS_WRLAT_SHIFT		18		/* [23:18] prbs_wrlat: the memory's write latency */
+#define  PRBS_CON1_PRBS_WRLAT_MASK		(0x3fu << 18)
 #define  PRBS_CON1_PRBS_CS_SHIFT		24		/* [25:24] prbs_cs: bit 0 rank 0, bit 1 rank 1 */
 #define  PRBS_CON1_PRBS_CS_MASK			(3u << 24)
 

@@ -160,7 +160,7 @@ int trainer_main(void)
 		return fail("init for the detection (lp5_init(0))", RET_INIT);
 	det = lp5_detect();
 	if (det == DETECT_NO_ANSWER) {
-		/* No LPDDR5 on channel 0: the same steps for LPDDR4X (lp4init.c). Work in progress: CK 528 MHz only. */
+		/* No LPDDR5 on channel 0: the same steps for LPDDR4X (lp4init.c). Work in progress, docs/lpddr4.md. */
 		print("detect: no LPDDR5 memory answers on channel 0, trying LPDDR4X\n");
 		if (lp4_init(0))
 			return fail("LPDDR4X init for the detection (lp4_init(0))", RET_INIT);

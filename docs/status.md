@@ -142,8 +142,9 @@ first 8 GB board and on its second revision none of this was measured.
 - **Resume from suspend.** The vendor trainer has a path that skips training when the memory kept its
   contents. The two registers it leaves for that path are written (`PMU0_GRF_OS_REG18`, `OS_REG19`); the
   path is not implemented.
-- **LPDDR4 and LPDDR4X.** On the branch `lpddr4`, work in progress: LPDDR4X runs at CK 528 MHz on one board
-  and passes the memory tests there; see `docs/lpddr4.md`. Nothing for LPDDR4 with 1.1 V signalling.
+- **LPDDR4 and LPDDR4X.** On the branch `lpddr4`, work in progress: LPDDR4X runs at CK 2112 MHz on one
+  board (byte-mode dies, two ranks) and passes the memory tests there; see `docs/lpddr4.md` for what is
+  missing. Nothing for LPDDR4 with 1.1 V signalling.
 - **LPDDR5X.** Not tested: none of the boards has it.
 - **Command bus training, gate training, write levelling.** Not run. The build of the vendor trainer that was
   studied does not run them either, so boards that need them are not covered.
