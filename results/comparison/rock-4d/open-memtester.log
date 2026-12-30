@@ -1,0 +1,123 @@
+== boot 2026-12-29 21:01:22
+== info 7.4.0-gd88effda3bf8 3919 MB, memtester 4 x 783 MB on cpu4-7
+== 21:01:22 temp 53615 56384 56384 55461 55461 57307 
+== 21:06:22 temp 74846 80384 80384 75769 73922 78538 
+== 21:11:23 temp 74846 81307 81307 75769 74846 79461 
+== 21:16:23 temp 73923 80384 80384 75769 72999 78538 
+== 21:21:23 temp 74846 80384 80384 75769 73922 78538 
+== 21:26:24 temp 74846 81307 81307 76692 74846 79461 
+== 21:31:24 temp 74846 82230 81307 76692 74846 79461 
+== 21:36:24 temp 74846 80384 81307 75769 73922 78538 
+== 21:41:25 temp 74846 81307 81307 76692 74846 79461 
+== 21:46:25 temp 74846 81307 81307 76692 73922 79461 
+== 21:51:25 temp 75769 81307 81307 76692 74846 79461 
+== 21:56:26 temp 74846 81307 82230 76692 74846 79461 
+== 22:01:22 temp 74846 81307 80384 76692 74846 79461 
+== memtester processes still running: 4
+== memtester cpu4: loops started 4, tests ok 28, FAILURE lines 0
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 4:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+== memtester cpu5: loops started 4, tests ok 28, FAILURE lines 0
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 4:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+== memtester cpu6: loops started 4, tests ok 28, FAILURE lines 0
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 4:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+== memtester cpu7: loops started 4, tests ok 28, FAILURE lines 0
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 4:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+== 22:01:38 temp 76692 83153 83153 77615 75769 80384 
+== dmesg errors 0
+== end

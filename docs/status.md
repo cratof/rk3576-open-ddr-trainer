@@ -53,6 +53,7 @@ ones in the `timer:` line, in the `init chN: PHY ZQ codes` lines, which did not 
 | Return to the boot ROM after an exception | on an 8 GB board, with a test build that overwrites x21 to x28 in `trainer_main()` and then executes an undefined instruction: the return code is 228 and x21 to x28 hold the boot ROM's values |
 | One rank per channel on a two-rank board | earlier build: first 8 GB board built with `-DFORCE_RANKS=1`: trains, Linux boots with 3919 MB, `stress-ng` 2 min passes |
 | Operating point 528 MHz | earlier build: `make POINT=528 test` passed on the first 8 GB board |
+| The same tests behind both trainers | Current code, ROCK 4D and the 8 GB board with the third memory IC ([../results/comparison/README.md](../results/comparison/README.md)). With either trainer: 100 of 100 cold starts with a 256 MB check pass; `stressapptest` for 1 h and four `memtester` processes for 1 h, each over 80 % of the memory, find no error. tinymembench and STREAM in Linux: copy and fill the same within 0.5 %; one copy variant 1.2 % and 1.6 % faster behind the open trainer. The open trainer returns after 0.62 s and 0.75 s, the vendor trainer after 0.92 s and 1.06 s |
 
 The earlier builds are of two ages. The windows against the vendor trainer, the pattern test and the 30 min
 stress of the first 8 GB board, the `FORCE_RANKS` run and the 528 MHz run were made before the changes for the
@@ -131,7 +132,12 @@ first 8 GB board and on its second revision none of this was measured.
   has not been tried on any board. That was not repeated with the current code, and the reason is not known.
 - **Low-power end state.** The vendor trainer ends by switching on automatic power-down and the stop of the
   memory clock (`PWRCTL` = `0x210`) and low-power controls in DDR_GRF. This trainer leaves `PWRCTL` at 0, so
-  the controller never puts an idle memory into power-down.
+  the controller never puts an idle memory into power-down. The other side of it was measured
+  ([../results/comparison/README.md](../results/comparison/README.md)): a single random read in Linux is 5.5 to
+  6.5 ns faster behind this trainer. On the ROCK 4D the vendor trainer's automatic power-down costs about 21 ns
+  on a read after an idle time and its automatic gating of the controller's AXI clocks (`DDR_GRF_CHx_CON0`
+  bits 12:8) costs 8 to 9 ns on every read; with both switched off, reads behind the two trainers take the
+  same time. The power an idle board draws was not measured.
 - **Resume from suspend.** The vendor trainer has a path that skips training when the memory kept its
   contents. The two registers it leaves for that path are written (`PMU0_GRF_OS_REG18`, `OS_REG19`); the
   path is not implemented.

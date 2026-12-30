@@ -40,6 +40,9 @@ trainer `ddr-v1.15-b56024d209`.
   (2026-12-29: the repeats of failed PRBS runs and the fixes listed in [docs/status.md](docs/status.md)).
   The console lines of those logs differ from the current ones in the timer line, the ZQ lines and the end
   of the prbs lines.
+- With the current code both trainers went through the same tests on the ROCK 4D and on the 8 GB board with
+  the third memory IC: 100 cold starts, tinymembench and STREAM in Linux, one hour of stressapptest and one
+  of memtester. Neither failed; the numbers are in [results/comparison/README.md](results/comparison/README.md).
 - Tested with the current code: the ROCK 4D (100 cold runs, the full pattern test, the retention check,
   Linux from RAM with `stress-ng` 2 min) and the 8 GB board with the third memory IC (100 cold runs, the
   full pattern test with 2 passes, Linux from RAM with `stress-ng` 30 min). Not tested with it: the first
@@ -132,7 +135,7 @@ All targets and build options: [docs/testing.md](docs/testing.md).
 | `docs/` | [how it works](docs/how-it-works.md), [status](docs/status.md), [building and testing](docs/testing.md), [bench setup](docs/bench.md), [what the ROCK 4D needed](docs/rock4d.md) |
 | `research/` | the notes the code is based on: TRM register and timing notes, and the analysis of the vendor trainer; index in [research/README.md](research/README.md) |
 | `traces/` | register writes of the vendor trainer recorded on the test boards; described in [traces/README.md](traces/README.md) |
-| `results/` | console logs and training result captures of both trainers on the boards, and their comparison; the logs are from builds before the last changes |
+| `results/` | console logs and training result captures of both trainers on the boards, and their comparison; the logs are from builds before the last changes. `results/comparison/`: both trainers under the same speed and stress tests, with the current code |
 
 ## Where the knowledge comes from
 

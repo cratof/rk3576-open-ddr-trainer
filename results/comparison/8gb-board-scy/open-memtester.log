@@ -1,0 +1,123 @@
+== boot 2026-12-29 21:01:04
+== info 7.4.0-gafaeb118335e 7937 MB, memtester 4 x 1587 MB on cpu4-7
+== 21:01:04 temp 51769 51769 53615 52692 50846 52692 24600 26739 
+== 21:06:04 temp 67461 70230 71153 67461 64692 69307 24500 26591 
+== 21:11:04 temp 67461 70230 72076 67461 64692 69307 24400 26446 
+== 21:16:05 temp 67461 71153 72076 67461 64692 69307 24300 26446 
+== 21:21:05 temp 67461 70230 72076 67461 64692 69307 24300 26297 
+== 21:26:05 temp 67461 70230 71153 67461 63769 69307 24300 26297 
+== 21:31:06 temp 66538 69307 71153 66538 63769 68384 24100 26297 
+== 21:36:06 temp 66538 70230 71153 66538 63769 69307 24100 26149 
+== 21:41:06 temp 66538 70230 71153 66538 63769 68384 24100 26149 
+== 21:46:07 temp 67461 70230 72076 67461 64692 69307 24000 26149 
+== 21:51:07 temp 67461 71153 72076 67461 64692 69307 24000 26149 
+== 21:56:07 temp 67461 71153 72076 67461 63769 69307 24000 26149 
+== 22:01:05 temp 65615 69307 71153 65615 63769 68384 24000 25998 
+== memtester processes still running: 4
+== memtester cpu4: loops started 2, tests ok 14, FAILURE lines 0
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 2:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+== memtester cpu5: loops started 2, tests ok 14, FAILURE lines 0
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 2:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+== memtester cpu6: loops started 2, tests ok 14, FAILURE lines 0
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 2:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+== memtester cpu7: loops started 2, tests ok 14, FAILURE lines 0
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+Loop 2:
+ok
+ok
+  Compare XOR         : ok
+  Compare SUB         : ok
+  Compare MUL         : ok
+  Compare DIV         : ok
+  Compare OR          : ok
+  Compare AND         : ok
+  Sequential Increment: ok
+ok
+ok
+ok
+ok
+ok
+ok
+== 22:01:16 temp 67461 70230 72076 67461 64692 69307 24000 25998 
+== dmesg errors 0
+== end

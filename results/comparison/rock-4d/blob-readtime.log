@@ -1,0 +1,53 @@
+PD472 sctlr_el3 c51838, HWLPCTL 3, DFILPCFG0 100011
+PD472 as-left: PWRCTL 210 210
+PD472 as-left spin 0: ticks without read 39683, with read 142121
+PD472 as-left spin 0: ticks without read 39683, with read 142065
+PD472 as-left spin 0: ticks without read 39683, with read 142114
+PD472 as-left spin 64: ticks without read 757764, with read 867692
+PD472 as-left spin 64: ticks without read 757757, with read 867650
+PD472 as-left spin 64: ticks without read 757764, with read 867685
+PD472 as-left spin 1024: ticks without read 11816966, with read 11927034
+PD472 as-left spin 1024: ticks without read 11816959, with read 11927097
+PD472 as-left spin 1024: ticks without read 11816966, with read 11927034
+PD472 pd-off: PWRCTL 0 0
+PD472 pd-off spin 0: ticks without read 39683, with read 140812
+PD472 pd-off spin 0: ticks without read 39683, with read 140896
+PD472 pd-off spin 0: ticks without read 39683, with read 140875
+PD472 pd-off spin 64: ticks without read 757757, with read 857780
+PD472 pd-off spin 64: ticks without read 757764, with read 857766
+PD472 pd-off spin 64: ticks without read 757764, with read 857787
+PD472 pd-off spin 1024: ticks without read 11816959, with read 11916660
+PD472 pd-off spin 1024: ticks without read 11816959, with read 11916723
+PD472 pd-off spin 1024: ticks without read 11816966, with read 11916695
+PD472 GRF CON0 1f00 1f00, CON1 666 666
+PD472 pd-off-axi-gate-off: PWRCTL 0 0
+PD472 pd-off-axi-gate-off spin 0: ticks without read 39676, with read 136850
+PD472 pd-off-axi-gate-off spin 0: ticks without read 39683, with read 136822
+PD472 pd-off-axi-gate-off spin 0: ticks without read 39683, with read 136773
+PD472 pd-off-axi-gate-off spin 64: ticks without read 757757, with read 853349
+PD472 pd-off-axi-gate-off spin 64: ticks without read 757764, with read 853349
+PD472 pd-off-axi-gate-off spin 64: ticks without read 757764, with read 853307
+PD472 pd-off-axi-gate-off spin 1024: ticks without read 11816959, with read 11912243
+PD472 pd-off-axi-gate-off spin 1024: ticks without read 11816959, with read 11912159
+PD472 pd-off-axi-gate-off spin 1024: ticks without read 11816959, with read 11912215
+PD472 pd-off-all-gates-off: PWRCTL 0 0
+PD472 pd-off-all-gates-off spin 0: ticks without read 39683, with read 136829
+PD472 pd-off-all-gates-off spin 0: ticks without read 39683, with read 136857
+PD472 pd-off-all-gates-off spin 0: ticks without read 39676, with read 136766
+PD472 pd-off-all-gates-off spin 64: ticks without read 757764, with read 853377
+PD472 pd-off-all-gates-off spin 64: ticks without read 757764, with read 853356
+PD472 pd-off-all-gates-off spin 64: ticks without read 757764, with read 853314
+PD472 pd-off-all-gates-off spin 1024: ticks without read 11816959, with read 11912194
+PD472 pd-off-all-gates-off spin 1024: ticks without read 11816959, with read 11912201
+PD472 pd-off-all-gates-off spin 1024: ticks without read 11816959, with read 11912208
+PD472 pd-on-all-gates-off: PWRCTL 210 210
+PD472 pd-on-all-gates-off spin 0: ticks without read 39683, with read 137585
+PD472 pd-on-all-gates-off spin 0: ticks without read 39683, with read 137613
+PD472 pd-on-all-gates-off spin 0: ticks without read 39683, with read 137557
+PD472 pd-on-all-gates-off spin 64: ticks without read 757764, with read 863940
+PD472 pd-on-all-gates-off spin 64: ticks without read 757764, with read 863947
+PD472 pd-on-all-gates-off spin 64: ticks without read 757764, with read 863940
+PD472 pd-on-all-gates-off spin 1024: ticks without read 11816959, with read 11923100
+PD472 pd-on-all-gates-off spin 1024: ticks without read 11816959, with read 11923093
+PD472 pd-on-all-gates-off spin 1024: ticks without read 11816959, with read 11923100
+PD472 done

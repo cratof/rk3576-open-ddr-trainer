@@ -12,7 +12,8 @@
  * print() and udelay() are those of the payload (src/uart.c, src/timer.c). Their init functions are not
  * called: the console and the timer are used as the first stage left them.
  *
- * `make ret472` builds it; the comment at that rule in the Makefile says how it gets into a loader.
+ * `make ret472` builds it; the comment at that rule in the Makefile says how it gets into a loader. Built
+ * with EXTRA=-DRET472_WAIT_S=0 it does not wait: a quick check of the memory behind a trainer.
  */
 #include "io.h"
 #include "soc.h"
@@ -21,6 +22,10 @@
 /* The tested region: 256 MB, starting 256 MB above the start of the DRAM, clear of this program and its stack */
 #define TEST_BASE	(DRAM_BASE + 0x10000000ul)
 #define TEST_END	(DRAM_BASE + 0x20000000ul)
+/* Seconds the memory is left alone between the two verifies */
+#ifndef RET472_WAIT_S
+#define RET472_WAIT_S	30
+#endif
 /* A different value in every 64-bit word, made from the word's own address */
 #define PATTERN(a)	((a) ^ (a) << 29 ^ 0x5a5aa5a5f00f0ff0ull)
 
@@ -36,7 +41,7 @@ void main472(void)
 			for (uint64_t a = TEST_BASE; a < TEST_END; a += 8)
 				*(volatile uint64_t *)a = PATTERN(a);
 		else
-			for (int i = 0; i < 30000; i++)
+			for (int i = 0; i < RET472_WAIT_S * 1000; i++)
 				udelay(1000);
 		for (uint64_t a = TEST_BASE; a < TEST_END; a += 8)
 			n += *(volatile uint64_t *)a != PATTERN(a);

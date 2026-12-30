@@ -1,0 +1,419 @@
+== boot 2026-12-29 17:15:58
+== info 7.4.0-gafaeb118335e MemTotal:        8128304 kB
+== temp 42538 41615 43461 42538 41615 42538 22400 24542  freq 2016000 2208000
+== tinymembench cpu7
+tinymembench v0.4.9 (simple benchmark for memory throughput and latency)
+
+==========================================================================
+== Memory bandwidth tests                                               ==
+==                                                                      ==
+== Note 1: 1MB = 1000000 bytes                                          ==
+== Note 2: Results for 'copy' tests show how many bytes can be          ==
+==         copied per second (adding together read and writen           ==
+==         bytes would have provided twice higher numbers)              ==
+== Note 3: 2-pass copy means that we are using a small temporary buffer ==
+==         to first fetch data into it, and only then write it to the   ==
+==         destination (source -> L1 cache, L1 cache -> destination)    ==
+== Note 4: If sample standard deviation exceeds 0.1%, it is shown in    ==
+==         brackets                                                     ==
+==========================================================================
+
+ C copy backwards                                     :   5878.6 MB/s
+ C copy backwards (32 byte blocks)                    :   5868.2 MB/s
+ C copy backwards (64 byte blocks)                    :   5872.3 MB/s
+ C copy                                               :   5436.0 MB/s
+ C copy prefetched (32 bytes step)                    :   5683.2 MB/s
+ C copy prefetched (64 bytes step)                    :   5685.7 MB/s
+ C 2-pass copy                                        :   5058.9 MB/s
+ C 2-pass copy prefetched (32 bytes step)             :   5255.0 MB/s
+ C 2-pass copy prefetched (64 bytes step)             :   5262.3 MB/s
+ C fill                                               :  15776.4 MB/s (0.6%)
+ C fill (shuffle within 16 byte blocks)               :  15795.7 MB/s
+ C fill (shuffle within 32 byte blocks)               :  15777.4 MB/s
+ C fill (shuffle within 64 byte blocks)               :  15788.3 MB/s (0.2%)
+ ---
+ standard memcpy                                      :   5473.4 MB/s
+ standard memset                                      :  15715.3 MB/s (0.5%)
+ ---
+ NEON LDP/STP copy                                    :   5433.3 MB/s
+ NEON LDP/STP copy pldl2strm (32 bytes step)          :   5578.5 MB/s
+ NEON LDP/STP copy pldl2strm (64 bytes step)          :   5576.9 MB/s
+ NEON LDP/STP copy pldl1keep (32 bytes step)          :   5770.7 MB/s
+ NEON LDP/STP copy pldl1keep (64 bytes step)          :   5777.0 MB/s
+ NEON LD1/ST1 copy                                    :   5431.7 MB/s
+ NEON STP fill                                        :  15722.2 MB/s (0.5%)
+ NEON STNP fill                                       :  15681.2 MB/s
+ ARM LDP/STP copy                                     :   5432.5 MB/s
+ ARM STP fill                                         :  15714.7 MB/s (0.5%)
+ ARM STNP fill                                        :  15649.3 MB/s
+
+==========================================================================
+== Memory latency test                                                  ==
+==                                                                      ==
+== Average time is measured for random memory accesses in the buffers   ==
+== of different sizes. The larger is the buffer, the more significant   ==
+== are relative contributions of TLB, L1/L2 cache misses and SDRAM      ==
+== accesses. For extremely large buffer sizes we are expecting to see   ==
+== page table walk with several requests to SDRAM for almost every      ==
+== memory access (though 64MiB is not nearly large enough to experience ==
+== this effect to its fullest).                                         ==
+==                                                                      ==
+== Note 1: All the numbers are representing extra time, which needs to  ==
+==         be added to L1 cache latency. The cycle timings for L1 cache ==
+==         latency can be usually found in the processor documentation. ==
+== Note 2: Dual random read means that we are simultaneously performing ==
+==         two independent memory accesses at a time. In the case if    ==
+==         the memory subsystem can't handle multiple outstanding       ==
+==         requests, dual random read has the same timings as two       ==
+==         single reads performed one after another.                    ==
+==========================================================================
+
+block size : single random read / dual random read, [MADV_NOHUGEPAGE]
+      1024 :    0.0 ns          /     0.0 ns 
+      2048 :    0.0 ns          /     0.0 ns 
+      4096 :    0.0 ns          /     0.0 ns 
+      8192 :    0.0 ns          /     0.0 ns 
+     16384 :    0.0 ns          /     0.0 ns 
+     32768 :    0.0 ns          /     0.0 ns 
+     65536 :    3.6 ns          /     5.7 ns 
+    131072 :    5.4 ns          /     7.7 ns 
+    262144 :    7.8 ns          /    10.2 ns 
+    524288 :    9.1 ns          /    11.6 ns 
+   1048576 :   11.2 ns          /    14.4 ns 
+   2097152 :   79.2 ns          /   119.4 ns 
+   4194304 :  114.4 ns          /   151.2 ns 
+   8388608 :  136.6 ns          /   168.1 ns 
+  16777216 :  147.6 ns          /   175.2 ns 
+  33554432 :  153.4 ns          /   179.2 ns 
+  67108864 :  161.9 ns          /   188.9 ns 
+
+block size : single random read / dual random read, [MADV_HUGEPAGE]
+      1024 :    0.0 ns          /     0.0 ns 
+      2048 :    0.0 ns          /     0.0 ns 
+      4096 :    0.0 ns          /     0.0 ns 
+      8192 :    0.0 ns          /     0.0 ns 
+     16384 :    0.0 ns          /     0.0 ns 
+     32768 :    0.0 ns          /     0.0 ns 
+     65536 :    3.6 ns          /     5.7 ns 
+    131072 :    5.4 ns          /     7.6 ns 
+    262144 :    6.3 ns          /     8.4 ns 
+    524288 :    6.8 ns          /     8.7 ns 
+   1048576 :    8.2 ns          /    10.6 ns 
+   2097152 :   76.6 ns          /   116.8 ns 
+   4194304 :  111.1 ns          /   148.0 ns 
+   8388608 :  128.0 ns          /   157.7 ns 
+  16777216 :  136.1 ns          /   160.6 ns 
+  33554432 :  140.3 ns          /   162.4 ns 
+  67108864 :  143.9 ns          /   164.0 ns 
+== temp 46230 46230 48076 46230 45307 47153 22500 24674  freq 2016000 2208000
+== stream 8 threads run 1
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 8
+Number of Threads counted = 8
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 50230 microseconds.
+   (= 50230 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           13547.6     0.047634     0.047241     0.048065
+Scale:          14731.3     0.045077     0.043445     0.046344
+Add:            12328.2     0.078302     0.077870     0.078748
+Triad:          12313.7     0.078456     0.077962     0.078881
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 8 threads run 2
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 8
+Number of Threads counted = 8
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 48917 microseconds.
+   (= 48917 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           13404.8     0.048086     0.047744     0.048385
+Scale:          14504.2     0.045408     0.044125     0.047132
+Add:            12291.9     0.078504     0.078100     0.078805
+Triad:          12319.7     0.078348     0.077924     0.078860
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 8 threads run 3
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 8
+Number of Threads counted = 8
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 48763 microseconds.
+   (= 48763 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           13533.5     0.047640     0.047290     0.048086
+Scale:          14394.9     0.045294     0.044460     0.046088
+Add:            12299.5     0.078366     0.078052     0.078752
+Triad:          12239.3     0.078643     0.078436     0.078914
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== temp 52692 52692 55461 52692 50846 53615 22500 24674  freq 2016000 2208000
+== stream 4 threads cpu4-7 run 1
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 4
+Number of Threads counted = 4
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 60911 microseconds.
+   (= 60911 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:            9936.5     0.064694     0.064409     0.064985
+Scale:          10465.7     0.061978     0.061152     0.063103
+Add:             8297.9     0.116306     0.115692     0.116886
+Triad:           8282.3     0.116537     0.115910     0.117027
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 4 threads cpu4-7 run 2
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 4
+Number of Threads counted = 4
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 61508 microseconds.
+   (= 61508 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:            9914.2     0.064937     0.064554     0.065498
+Scale:          10503.4     0.061468     0.060933     0.062257
+Add:             8301.3     0.116433     0.115644     0.117077
+Triad:           8277.3     0.116368     0.115980     0.116822
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 4 threads cpu4-7 run 3
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 4
+Number of Threads counted = 4
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 62036 microseconds.
+   (= 62036 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:            9927.1     0.064690     0.064470     0.065046
+Scale:          10470.3     0.061615     0.061125     0.062899
+Add:             8293.9     0.116134     0.115748     0.116500
+Triad:           8254.6     0.116572     0.116299     0.116918
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== temp 55461 57307 59153 56384 53615 57307 22500 24674  freq 2016000 2208000
+== stream 1 thread cpu7 run 1
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 1
+Number of Threads counted = 1
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 52692 microseconds.
+   (= 52692 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           11342.3     0.056562     0.056426     0.056708
+Scale:          11939.4     0.053707     0.053604     0.053873
+Add:             9322.2     0.103213     0.102980     0.103422
+Triad:           9332.0     0.103126     0.102872     0.103448
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 1 thread cpu7 run 2
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 1
+Number of Threads counted = 1
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 52443 microseconds.
+   (= 52443 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           11334.1     0.056575     0.056467     0.056752
+Scale:          11939.6     0.053743     0.053603     0.053881
+Add:             9334.9     0.103115     0.102840     0.103386
+Triad:           9339.4     0.103048     0.102790     0.103251
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== stream 1 thread cpu7 run 3
+-------------------------------------------------------------
+STREAM version $Revision: 5.10 $
+-------------------------------------------------------------
+This system uses 8 bytes per array element.
+-------------------------------------------------------------
+Array size = 40000000 (elements), Offset = 0 (elements)
+Memory per array = 305.2 MiB (= 0.3 GiB).
+Total memory required = 915.5 MiB (= 0.9 GiB).
+Each kernel will be executed 20 times.
+ The *best* time for each kernel (excluding the first iteration)
+ will be used to compute the reported bandwidth.
+-------------------------------------------------------------
+Number of Threads requested = 1
+Number of Threads counted = 1
+-------------------------------------------------------------
+Your clock granularity/precision appears to be 1 microseconds.
+Each test below will take on the order of 52428 microseconds.
+   (= 52428 clock ticks)
+Increase the size of the arrays if this shows that
+you are not getting at least 20 clock ticks per test.
+-------------------------------------------------------------
+WARNING -- The above is only a rough guideline.
+For best results, please be sure you know the
+precision of your system timer.
+-------------------------------------------------------------
+Function    Best Rate MB/s  Avg time     Min time     Max time
+Copy:           11328.3     0.056615     0.056496     0.056731
+Scale:          11925.6     0.053757     0.053666     0.053830
+Add:             9323.8     0.103209     0.102962     0.103525
+Triad:           9331.1     0.103129     0.102882     0.103390
+-------------------------------------------------------------
+Solution Validates: avg error less than 1.000000e-13 on all three arrays
+-------------------------------------------------------------
+== temp 53615 54538 56384 53615 51769 55461 22500 24674  freq 2016000 2208000
+== dmesg errors 0
+== end

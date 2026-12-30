@@ -1,0 +1,22 @@
+PD472 sctlr_el3 c51838, HWLPCTL 3, DFILPCFG0 100011
+PD472 as-left: PWRCTL 0 0
+PD472 as-left spin 0: ticks without read 39683, with read 135667
+PD472 as-left spin 0: ticks without read 39683, with read 135709
+PD472 as-left spin 0: ticks without read 39683, with read 135737
+PD472 as-left spin 64: ticks without read 757757, with read 853790
+PD472 as-left spin 64: ticks without read 757764, with read 853685
+PD472 as-left spin 64: ticks without read 757757, with read 853342
+PD472 as-left spin 1024: ticks without read 11816959, with read 11912173
+PD472 as-left spin 1024: ticks without read 11816959, with read 11912131
+PD472 as-left spin 1024: ticks without read 11816959, with read 11912173
+PD472 again: PWRCTL 0 0
+PD472 again spin 0: ticks without read 39683, with read 136990
+PD472 again spin 0: ticks without read 39676, with read 136927
+PD472 again spin 0: ticks without read 39683, with read 137004
+PD472 again spin 64: ticks without read 757764, with read 853447
+PD472 again spin 64: ticks without read 757757, with read 853412
+PD472 again spin 64: ticks without read 757764, with read 853398
+PD472 again spin 1024: ticks without read 11816959, with read 11912208
+PD472 again spin 1024: ticks without read 11816959, with read 11912187
+PD472 again spin 1024: ticks without read 11816959, with read 11912138
+PD472 done

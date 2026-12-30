@@ -139,7 +139,8 @@ linux-memtest: build/open-ddr-memtest-$(MINUTES).bin
 # returned to the boot ROM, so it can follow any trainer: tools/mkldr.py packs build/ret472.bin behind another
 # first stage. `make ret472` builds it and build/open-ddr-ret472.bin, the loader with our trainer in front.
 # Nothing is run: tools/rock4d/xplant.py or tools/run.py --go does that. It is compiled with the payload's
-# flags and linked with the payload's console and timer objects.
+# flags and linked with the payload's console and timer objects. EXTRA=-DRET472_WAIT_S=n sets another wait
+# than 30 s; 0 makes it a quick check of the memory after a trainer.
 RET472 := tools/rock4d/ret472
 build/ret472/%.o: $(RET472)/% $(wildcard src/*.h) Makefile build/.flags
 	@mkdir -p build/ret472
