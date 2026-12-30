@@ -10,8 +10,10 @@ need the bench of [bench.md](bench.md), drive the board that the bench settings 
 |---|---|
 | `make` | `build/open-ddr.bin`, the payload, and `build/open-ddr-loader.bin`, the same as a loader file for `rkdeveloptool db` |
 | `make ret472` | `build/ret472.bin`, the retention check as a second loader stage (`tools/rock4d/ret472/`), and `build/open-ddr-ret472.bin`, a loader with our trainer in front of it. Nothing is run |
-| `make clean` | removes what is built from the sources alone: objects, the generated header, the payload, its loader file and the `ret472` files. Second stages, test images and `memtest-progs.tar` in `build/` stay: they come from inputs outside the repository |
+| `make clean` | removes what is built from the sources alone: objects, the generated headers, the payload, its loader file and the `ret472` and `regdump472` files. Second stages, test images and `memtest-progs.tar` in `build/` stay: they come from inputs outside the repository |
 | `make clean-ret472` | removes only the `ret472` files |
+| `make regdump472` | `build/regdump472.bin`, the register dump as a second loader stage (`tools/regdump472/`), and `build/open-ddr-regdump472.bin`, a loader with our trainer in front of it. Nothing is run. Needs the TRM text in `ref/` | - |
+| `make clean-regdump472` | removes only the `regdump472` files |
 
 The compiler, linker and `llvm-objcopy` are taken from `PATH` (the project uses LLVM 22). If they are
 somewhere else, set `LLVM` and `LLD` in `local.mk`: see [bench.md](bench.md).
@@ -319,5 +321,9 @@ same board, so compare groups of several cold runs, taken alternately. The compa
 - `tools/rock4d/dumpall.py` dumps whole register blocks, documented or not. `tools/rock4d/xplant.py` writes
   register values between the two stages of a loader and then shows what the retention check of
   `make ret472` finds.
+- Without a debug probe: `make regdump472` builds a second loader stage that prints the same registers on the
+  console after the first stage has returned. Pack it behind either trainer with `tools/mkldr.py`, upload the
+  loader, record the console (1500000 baud) and run `python3 tools/regdump472/parse.py CONSOLE.log regs.json`.
+  The result has the layout of the `regs.json` of `--dump`.
 
 [../tools/README.md](../tools/README.md) lists every tool.

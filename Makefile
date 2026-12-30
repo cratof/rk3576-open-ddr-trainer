@@ -30,6 +30,12 @@ build/lp5_point.h: tools/gen_point.py tools/lp5model.py FORCE
 	python3 tools/gen_point.py check
 	python3 tools/gen_point.py $@ $(POINT)
 
+# Register values of the LPDDR4X points: CK 528 MHz and 2112 MHz, for both die widths
+build/lp4_point.h: tools/lp4model.py FORCE
+	@mkdir -p build
+	python3 tools/lp4model.py check
+	python3 tools/lp4model.py header $@
+
 # Stamp files: each holds a setting that the files built from it do not show in their own dates. The recipe
 # runs every time and rewrites the file only when the text differs, so that a new setting rebuilds what
 # depends on the stamp. Before it rewrites, it waits a second: where file times are whole seconds (GNU Make
@@ -51,7 +57,7 @@ build/.uboot472: FORCE
 	@mkdir -p build
 	@printf '%s\n' '$(UBOOT472)' | cmp -s - $@ || { sleep 1; printf '%s\n' '$(UBOOT472)' > $@; }
 
-build/%.o: src/% $(wildcard src/*.h) Makefile build/lp5_point.h build/.flags
+build/%.o: src/% $(wildcard src/*.h) Makefile build/lp5_point.h build/lp4_point.h build/.flags
 	@mkdir -p build
 	@$(CC) $(CFLAGS) -c $< -o $@
 
@@ -70,7 +76,7 @@ FORCE:
 # Other files in build/ stay: they are made from inputs outside the repository (the second stage of another
 # loader, test images, programs copied from a board) and may not be reproducible here.
 clean:
-	rm -f build/*.o build/*.inc build/lp5_point.h build/.flags build/.nightly build/.uboot472
+	rm -f build/*.o build/*.inc build/lp5_point.h build/lp4_point.h build/.flags build/.nightly build/.uboot472
 	rm -f build/open-ddr.elf build/open-ddr.bin build/open-ddr-loader.bin
 
 .PHONY: all clean
@@ -174,6 +180,35 @@ clean-ret472:
 	rm -rf build/ret472 build/ret472.elf build/ret472.bin build/open-ddr-ret472.bin
 clean: clean-ret472
 .PHONY: ret472 clean-ret472
+
+# Register dump as a second loader stage (tools/regdump472), for boards without a debug probe: it prints every
+# documented DDR register on the console after the first stage has returned to the boot ROM, so it can follow
+# any trainer: tools/mkldr.py packs build/regdump472.bin behind another first stage. `make regdump472` builds
+# it and build/open-ddr-regdump472.bin, the loader with our trainer in front. Nothing is run: upload the
+# loader, record the console and give the log to tools/regdump472/parse.py. The register list comes from
+# tools/trm.py, which needs the TRM text in ref/. Start code and link script are those of ret472.
+REGDUMP472 := tools/regdump472
+build/regdump472/regs.h: $(REGDUMP472)/gen.py tools/trm.py
+	@mkdir -p build/regdump472
+	python3 $(REGDUMP472)/gen.py $@
+
+build/regdump472/main.c.o: $(REGDUMP472)/main.c build/regdump472/regs.h $(wildcard src/*.h) Makefile build/.flags
+	@$(CC) $(CFLAGS) -Isrc -Ibuild/regdump472 -c $< -o $@
+
+build/regdump472.elf: build/ret472/start.S.o build/regdump472/main.c.o build/uart.c.o build/timer.c.o $(RET472)/link.ld
+	$(LLD) -T $(RET472)/link.ld --gc-sections -o $@ $(filter %.o,$^)
+
+build/regdump472.bin: build/regdump472.elf
+	$(OBJCOPY) -O binary $< $@
+
+build/open-ddr-regdump472.bin: build/open-ddr.bin build/regdump472.bin tools/mkldr.py
+	python3 tools/mkldr.py $@ build/open-ddr.bin build/regdump472.bin
+
+regdump472: build/open-ddr-regdump472.bin
+clean-regdump472:
+	rm -rf build/regdump472 build/regdump472.elf build/regdump472.bin build/open-ddr-regdump472.bin
+clean: clean-regdump472
+.PHONY: regdump472 clean-regdump472
 
 # Inputs that are not part of this repository (see docs/testing.md)
 $(NIGHTLY) $(UBOOT472):

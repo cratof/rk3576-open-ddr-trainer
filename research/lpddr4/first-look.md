@@ -5,9 +5,9 @@ board, a run of the vendor trainer (`ddr-v1.15`) on the same board with a dump o
 the same dump of an LPDDR5 board (ROCK 4D) for comparison. Written before any LPDDR4X code
 existed; for the state of the code see `docs/lpddr4.md`.
 
-The board is an ArmSoM Sige5: RK3576, 8 GB LPDDR4X, 2 channels of 4 GB, 2 ranks per channel, byte-mode dies,
-manufacturer ID 0x13. All runs were loaded over USB in Maskrom mode, and the registers were read over SWD with
-core 0 stopped at the return to the boot ROM (`tools/run.py --dump`).
+The board is an ArmSoM Sige5: RK3576, 8 GB LPDDR4X (Rocfour MC4X2GM32CQ200A-42T), 2 channels of 4 GB, 2 ranks
+per channel, byte-mode dies, manufacturer ID 0x13. All runs were loaded over USB in Maskrom mode, and the
+registers were read over SWD with core 0 stopped at the return to the boot ROM (`tools/run.py --dump`).
 
 ## What this trainer does on LPDDR4X today
 

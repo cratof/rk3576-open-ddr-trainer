@@ -9,7 +9,19 @@ hold only what it wrote where, and from which code address.
 | `blob-v1.15-writes-full.txt` | 8 GB board, SK hynix H9JCNNNFA5MLYR-N6E, 2 channels x 2 ranks, byte mode | 2026-12-26 | the whole run, from entry to the return to the boot ROM | 25602 |
 | `blob-v1.15-writes-to-mrr53.txt` | the same board | 2026-12-26, an earlier run | from entry to the trainer's 53rd mode register read: the read of MR5 in the final pass at 2736 MHz, after the first read and write training of both channels | 3210 |
 | `blob-v1.15-writes-rock4d.txt` | Radxa ROCK 4D, SK hynix H58G56BK7BX068, 2 channels x 1 rank, 16-bit dies | 2026-12-28 | the whole run | 21666 |
-| `blob-v1.15-writes-sige5.txt` | ArmSoM Sige5, LPDDR4X (manufacturer ID 0x13 in MR5), 2 channels x 2 ranks, byte mode | 2026-12-30 | the whole run | 23330 |
+| `blob-v1.15-writes-sige5.txt` | ArmSoM Sige5, Rocfour MC4X2GM32CQ200A-42T (LPDDR4X, manufacturer ID 0x13 in MR5), 2 channels x 2 ranks, byte mode | 2026-12-30 | the whole run | 23330 |
+
+One file is of another kind, a register dump and not a recording of writes:
+
+| File | Board and memory | Recorded | Holds |
+|---|---|---|---|
+| `blob-v1.15-regs-unknown-board.txt` | the unknown board, LPDDR4X (memory part not known, manufacturer ID 0xff in MR5), 2 channels x 2 ranks, 16-bit dies | 2026-12-30 | the per-frequency registers of the four frequency sets of controller 0 and the PHY's scheduler timing, as the trainer left them |
+
+This board has no debug probe on the bench. The trainer was loaded over USB with the register dump stage of
+`tools/regdump472/` as second stage, which printed all DDR registers on the console after the trainer had
+returned; the file holds the registers named above out of that dump, one `set register value` per line. Some
+of these values are not what the trainer first computed: results of training and tuning and the refresh time
+of the detected density have replaced them (`tools/lp4model.py`, `DUMP_MASK`, lists which).
 
 ## How they were recorded
 
@@ -68,6 +80,8 @@ has the rule.
 - `research/blob-sequence.md` and the notes in `research/blob/` describe the trainer with reference to the two
   traces of the 8 GB board.
 - `docs/rock4d.md` describes what the ROCK 4D trace showed.
-- `docs/lpddr4.md` describes what the Sige5 trace showed, and `src/lp4init.c` holds register values read off
-  it. In all traces the trainer first tries LPDDR4X; on the Sige5 that try succeeds, at line 525, and the
-  final pass at 2112 MHz starts at line 1030.
+- `docs/lpddr4.md` describes what the Sige5 trace showed. In all traces the trainer first tries LPDDR4X; on
+  the Sige5 that try succeeds, at line 525, and the final pass at 2112 MHz starts at line 1030.
+- `python3 tools/lp4model.py check`, run on every build, reads the Sige5 trace and the dump of the unknown board to compare
+  the registers the LPDDR4X model computes (528, 1068, 1560 and 2112 MHz, byte-mode and 16-bit dies); the PHY,
+  mode register and PLL values in `tools/lp4model.py` (`PHY_POINT`) are read off the Sige5 trace.

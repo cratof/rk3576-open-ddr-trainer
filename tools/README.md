@@ -15,6 +15,7 @@ storage as on any boot.) They find the bench (serial devices, programs, how powe
 |---|---|---|
 | `lp5model.py` | LPDDR5 timing model: controller and PHY scheduler register values for a frequency and die width | - |
 | `gen_point.py` | Writes `build/lp5_point.h`, the register values of the operating points; `check` compares the model with recorded writes of Rockchip's trainer | - |
+| `lp4model.py` | LPDDR4X timing model, for the four frequencies and two die widths that were recorded; writes `build/lp4_point.h`, the points of `src/lp4init.c`; `check` compares the model with the recorded values | - |
 | `mkldr.py` | Packs payloads into a loader file for `rkdeveloptool db`; checks one or extracts its second stage | - |
 | `fit.py` | Lists, extracts or replaces an image of the FIT inside a USB second stage | - |
 | `mk-memtest-initrd.sh` | Builds the initrd of the Linux memory test image from an installer's initrd | ssh to a Linux on the board, once |
@@ -34,6 +35,7 @@ storage as on any boot.) They find the bench (serial devices, programs, how powe
 | `uboot-keys.py` | Stops U-Boot's autoboot on the console and types commands; used by `ufs-boot.sh` | Bench (console only) |
 | `rock4d/xplant.py` | Writes register values between the two stages of a loader, then shows the result of the retention check | Bench |
 | `rock4d/ret472/` | Source of that retention check, a second loader stage; `make ret472` builds it | - |
+| `regdump472/` | Register dump without a debug probe: a second loader stage that prints every documented DDR register on the console (`make regdump472`), and `parse.py`, which makes the `regs.json` of `run.py --dump` of the console log | TRM text |
 
 ## Looking at results
 
