@@ -45,6 +45,7 @@
 #include "ddrctl.h"
 #include "ddrphy.h"
 #include "lp5_point.h"
+#include "train.h"
 
 /*
  * Frequency bands. PT_FREQ is the WCK frequency in MHz of the point that lp5_init() set up last: 528 in the
@@ -98,7 +99,7 @@ static unsigned nranks = 2;
  *   - wait until mr_wr is 0 again and MRSTAT.mrr_done is 1.
  * Both waits share one budget of 50 ms. Returns MRRDATA0 as read (callers use its low byte), or -1 on timeout.
  */
-static int64_t mrr(uint32_t ctl, unsigned rank_mask, unsigned mr)
+int64_t mrr(uint32_t ctl, unsigned rank_mask, unsigned mr)
 {
 	uint64_t t0 = timer_ticks();
 
@@ -208,7 +209,7 @@ static int window_close(int ch, uint32_t ctl, const char *step)
  * Set the controller's DFITMG0.dfi_t_rddata_en. It is quasi-dynamic, group 1 or 4 (ddrctl.h): the programming
  * window alone is used, there is no traffic during training. Returns 0, or -1 with a FAIL line.
  */
-static int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
+int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
 {
 	ddrctl_sw_done(ctl, 0);
 	wr32(ctl + DFITMG0, (rd32(ctl + DFITMG0) & ~DFITMG0_DFI_T_RDDATA_EN_MASK) |
@@ -220,6 +221,12 @@ static int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
 #define SWEEP_NO_PASS		(-1)	/* rd_sweep(): no value has passed */
 #define SWEEP_CTL_FAIL		(-2)	/* rd_sweep(): the controller did not take a setting (FAIL line printed) */
 #define MR12_VREF_CA_MASK	0x7f	/* MR12 OP[6:0]; OP[7] selects the byte in byte mode and is not compared */
+/*
+ * The controller's DFITMG0.dfi_t_rddata_en for a value i of phy_t_rddata_en. LPDDR5: read latency plus the
+ * value, times the WCK to CK ratio. LPDDR4X: read latency - 3 + the value, from the vendor trainer's sweep on
+ * an LPDDR4X board.
+ */
+#define DFI_RDDATA_EN(rdlat, i)	(mem_lp4 ? (rdlat) - 3 + (i) : ((rdlat) + (i)) * PT_CKR)
 
 /*
  * Read-delay sweep: find SCHD_TIME_CON0.phy_t_rddata_en, the time from the read latency to the read data
@@ -234,9 +241,8 @@ static int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
  * The read latency (GNR_CON0.ctrl_rdlat_rank0) plus phy_t_rddata_en must be even (TRM field text of
  * phy_t_rddata_en): the sweep starts at 1 or 2 accordingly and steps by 2.
  *
- * The test of one value: up to 799 MHz a read of MR12, which lp5_init() wrote, with the controller's
- * DFITMG0.dfi_t_rddata_en set to match: read latency plus the value, times the WCK to CK ratio. Above 799 MHz a
- * read training of rank 0.
+ * The test of one value: up to 799 MHz a read of MR12, which the init wrote, with the controller's
+ * DFITMG0.dfi_t_rddata_en set to match (DFI_RDDATA_EN()). Above 799 MHz a read training of rank 0.
  *
  * Returns the value kept, SWEEP_NO_PASS if none passes, or SWEEP_CTL_FAIL if the controller did not take a
  * value of dfi_t_rddata_en. The value kept also goes to DFITMG0, and PRBS_CON1 gets its read enable
@@ -255,7 +261,7 @@ static int rd_sweep(int ch, uint32_t ctl, uint32_t phy)
 		if (PT_FREQ > FREQ_MRR_SWEEP_MAX) {
 			ok = rd_train(phy, 1) == 0;
 		} else {
-			if (set_dfi_rddata_en(ch, ctl, (rdlat + i) * PT_CKR))
+			if (set_dfi_rddata_en(ch, ctl, DFI_RDDATA_EN(rdlat, i)))
 				return SWEEP_CTL_FAIL;
 			ok = (mrr(ctl, 1, 12) & MR12_VREF_CA_MASK) == (PT_MR12 & MR12_VREF_CA_MASK);
 		}
@@ -290,7 +296,7 @@ static int rd_sweep(int ch, uint32_t ctl, uint32_t phy)
 	/* prbs_trddata_en_adj = 8, its reset value: written here by the vendor trainer */
 	wr32(phy + PRBS_CON1, (rd32(phy + PRBS_CON1) & ~PRBS_CON1_PRBS_TRDDATA_EN_ADJ_MASK) |
 	     8 << PRBS_CON1_PRBS_TRDDATA_EN_ADJ_SHIFT);
-	if (set_dfi_rddata_en(ch, ctl, (rdlat + ttot) * PT_CKR))
+	if (set_dfi_rddata_en(ch, ctl, DFI_RDDATA_EN(rdlat, ttot)))
 		return SWEEP_CTL_FAIL;
 	return ttot;
 }
@@ -456,7 +462,7 @@ static int wr_train_low(int ch, uint32_t phy)
  * From the vendor trainer: the controller sends no ZQ commands and no refresh meanwhile, the delay tracking
  * (cal_vtc_en) is off, and the step size of the search depends on the frequency.
  */
-static void train_entry(uint32_t ctl, uint32_t phy)
+void train_entry(uint32_t ctl, uint32_t phy)
 {
 	wr32(ctl + ZQCTL0, rd32(ctl + ZQCTL0) | ZQCTL0_DIS_AUTO_ZQ);
 	wr32(ctl + RFSHCTL0, rd32(ctl + RFSHCTL0) | RFSHCTL0_DIS_AUTO_REFRESH);
@@ -479,7 +485,7 @@ static void train_entry(uint32_t ctl, uint32_t phy)
  * the field has to be 0 during initial training (TRM DDRPHY_CAL_CON0), and tuning trains again after this
  * function. It is set once, at the end of train_and_test(), above 1065 MHz.
  */
-static void train_exit(uint32_t ctl, uint32_t phy)
+void train_exit(uint32_t ctl, uint32_t phy)
 {
 	wr32(phy + MDLL_CON0, rd32(phy + MDLL_CON0) & ~MDLL_CON0_CLKM_CG_EN_SW);	/* the DLL locks again */
 	wr32(phy + CAL_CON5, rd32(phy + CAL_CON5) & ~CAL_CON5_WRTRN_CYC_MODE);	/* 0 in normal operation */
@@ -1168,6 +1174,11 @@ static uint64_t total_bytes(void)
  */
 #define MR8_DENSITY(v)		((v) >> 2 & 0xf)
 #define MR8_DENSITY_MAX		8		/* 32 Gbit; the codes above are reserved */
+/*
+ * LPDDR4 (JESD209-4) has the same fields. Its density codes 0 to 6 are 2, 3, 4, 6, 8, 12 and 16 Gbit for one
+ * channel of a die, there are 8 banks, and 2 Gbit has 14 row bits.
+ */
+#define LP4_MR8_DENSITY_MAX	6
 #define MR8_IO_WIDTH(v)		((v) >> 6 & 3)
 #define MR8_IO_WIDTH_BYTE	1		/* a die with 8 data lines ("byte mode"); 0 = 16 data lines */
 #define MR0_BYTE_MODE_LATENCY	2		/* MR0 OP[1]: the die can work with the latencies of byte mode */
@@ -1195,9 +1206,10 @@ static int detect_mrr(int ch, uint32_t ctl, int r, unsigned mr)
  * wrote alike on both ranks, and MR5, the manufacturer's number. Two byte-mode dies make up a rank of 16 data
  * lines, which is one more row bit in terms of this geometry.
  *
- * PWRCTL is cleared for the reads and restored after them; after a FAIL line it stays cleared. Returns 0, or -1
- * after a FAIL line: channel 0 has no LPDDR5 memory, a read of MR8 or MR0 times out, MR8 has a reserved
- * density code, or a 16-bit rank cannot share the latencies of a byte-mode rank next to it.
+ * PWRCTL is cleared for the reads and restored after them; after a FAIL line it stays cleared. Returns 0;
+ * DETECT_NO_ANSWER, without a line, if channel 0 has no LPDDR5 memory; or -1 after a FAIL line: a read of MR8
+ * or MR0 times out, MR8 has a reserved density code, or a 16-bit rank cannot share the latencies of a
+ * byte-mode rank next to it.
  */
 int lp5_detect(void)
 {
@@ -1214,10 +1226,8 @@ int lp5_detect(void)
 		if (t == SWEEP_CTL_FAIL)
 			return -1;
 		if (t < 0) {
-			if (ch == 0) {
-				print("FAIL detect: no LPDDR5 memory answers on channel 0 (other memory types are not supported)\n");
-				return -1;
-			}
+			if (ch == 0)
+				return DETECT_NO_ANSWER;	/* no LPDDR5: trainer_main() tries LPDDR4X */
 			print("detect ch%d: no answer, channel not used\n", ch);
 			g->present = 0;
 			continue;
@@ -1246,7 +1256,7 @@ int lp5_detect(void)
 			g->mr8[1] = v;
 		}
 		for (int r = 0; r < g->ranks; r++)
-			if (MR8_DENSITY(g->mr8[r]) > MR8_DENSITY_MAX) {
+			if (MR8_DENSITY(g->mr8[r]) > (mem_lp4 ? LP4_MR8_DENSITY_MAX : MR8_DENSITY_MAX)) {
 				print("FAIL detect ch%d: MR8 of rank %d is %x, a reserved density code\n", ch, r, g->mr8[r]);
 				return -1;
 			}
@@ -1260,15 +1270,20 @@ int lp5_detect(void)
 			      ch, g->mr8[0], g->mr8[1]);
 			return -1;
 		}
-		g->col = 10; g->bk = 4; g->dbw = 1;
+		g->col = 10; g->bk = mem_lp4 ? 3 : 4; g->dbw = 1;
 		g->row_3_4 = MR8_DENSITY(g->mr8[0]) & 1;
 		for (int r = 0; r < 2; r++) {
-			g->row[r] = r < g->ranks ? (MR8_DENSITY(g->mr8[r]) + 1) / 2 + 13 : 0;
+			g->row[r] = r < g->ranks ? (MR8_DENSITY(g->mr8[r]) + 1) / 2 + (mem_lp4 ? 14 : 13) : 0;
 			bm[r] = r < g->ranks && MR8_IO_WIDTH(g->mr8[r]) == MR8_IO_WIDTH_BYTE;
 		}
-		/* a 16-bit rank next to a byte-mode rank must accept byte-mode latencies */
+		if (mem_lp4 && two && bm[0] != bm[1]) {
+			print("FAIL detect ch%d: LPDDR4X ranks of different die width (MR8 %x %x) are not supported\n",
+			      ch, g->mr8[0], g->mr8[1]);
+			return -1;
+		}
+		/* LPDDR5: a 16-bit rank next to a byte-mode rank must accept byte-mode latencies */
 		for (int r = 0; r < g->ranks; r++)
-			if (!bm[r] && bm[!r] && two) {
+			if (!mem_lp4 && !bm[r] && bm[!r] && two) {
 				if ((v = detect_mrr(ch, ctl, r, 0)) < 0)
 					return -1;
 				if (!(v & MR0_BYTE_MODE_LATENCY)) {
@@ -1323,9 +1338,13 @@ int lp5_detect(void)
  */
 static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
 {
-	static const struct { uint16_t ab, pb, p2p; } tab[MR8_DENSITY_MAX / 2 + 1] = {
+	static const struct rfc { uint16_t ab, pb, p2p; } tab5[MR8_DENSITY_MAX / 2 + 1] = {
 		{ 130, 60, 60 }, { 180, 90, 90 }, { 210, 120, 90 }, { 280, 140, 90 }, { 380, 190, 90 },
+	}, tab4[LP4_MR8_DENSITY_MAX / 2 + 1] = {
+		/* JESD209-4, by density of one channel of a die: 2 Gbit, 3 and 4, 6 and 8, 12 and 16 */
+		{ 130, 60, 60 }, { 180, 90, 90 }, { 280, 140, 90 }, { 380, 190, 90 },
 	};
+	const struct rfc *tab = mem_lp4 ? tab4 : tab5;
 	uint32_t cls = 0, ck = PT_FREQ / PT_CKR, ab, pb, p2p, rfc, xsr;
 
 	/* lp5_detect() has refused the density codes above MR8_DENSITY_MAX */
@@ -1359,7 +1378,8 @@ static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
 #define MAP_PLAIN		2	/* map word 0 without interleaving */
 #define MAP_INTERLEAVED		3	/* low bits of map word 0 with interleaving */
 
-/* Rockchip's number for the memory type LPDDR5. */
+/* Rockchip's numbers for the memory types. */
+#define DDR_TYPE_LPDDR4X	8u
 #define DDR_TYPE_LPDDR5		9u
 
 /*
@@ -1377,7 +1397,7 @@ static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
 #define SYS_REG2_CH_SHIFT(ch)		(16 * (ch))
 #define SYS_REG2_CH_RANK_SHIFT		11		/* ranks - 1 */
 #define SYS_REG2_CH_COL_SHIFT		9		/* [10:9] column address bits - 9 */
-#define SYS_REG2_CH_BK_SHIFT		8		/* bank field: 1 is written */
+#define SYS_REG2_CH_BK_SHIFT		8		/* bank field: 0 for 8 banks (LPDDR4), else 1 */
 #define SYS_REG2_CH_CS0_ROW_SHIFT	6		/* [7:6] row bits of rank 0 - 13, low two bits */
 #define SYS_REG2_CH_CS1_ROW_SHIFT	4		/* [5:4] the same for rank 1 */
 #define SYS_REG2_CH_BW_SHIFT		2		/* [3:2] 2 >> bw; bw 1 = 16 data lines */
@@ -1421,12 +1441,16 @@ static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
  */
 static int handover(void)
 {
-	static const uint32_t hash[8] = { 0, 0, 0x800, 0x2000, 0x44000, 0x88000, 0, 0 };
+	static const uint32_t hash5[8] = { 0, 0, 0x800, 0x2000, 0x44000, 0x88000, 0, 0 };
+	/* LPDDR4X: words 3 to 6 from the map the vendor trainer leaves for layout 4; the others are not known */
+	static const uint32_t hash4[8] = { 0, 0, 0, 0x800, 0x1000, 0x2000, 0x400000, 0 };
+	const uint32_t *hash = mem_lp4 ? hash4 : hash5, type = mem_lp4 ? DDR_TYPE_LPDDR4X : DDR_TYPE_LPDDR5;
 	const struct lp5_geom *g0 = &geom[0], *g1 = &geom[1];
 	uint32_t c = g0->ddrconfig, stride = STRIDE_TYPE, map[7] = { 0 }, mask, s, r2 = 0, r3 = 3u << SYS_REG3_VERSION_SHIFT;
-	uint32_t w = DDR_TYPE_LPDDR5 << RESUME_TYPE_SHIFT, m = 0;
+	uint32_t w, m = 0;
 	int nch = 1 + g1->present;
 
+	w = type << RESUME_TYPE_SHIFT;
 	if (!g1->present || g1->ddrconfig != c || g1->row[0] != g0->row[0] || g1->row[1] != g0->row[1])
 		stride = 0;
 	mask = c == 0 ? 0x0ffffc00 : c > 4 && c != 8 ? 0x1ffff000 : 0x0ffff800;
@@ -1456,12 +1480,12 @@ static int handover(void)
 			continue;
 		}
 		/* type and number of channels are the same from both channels */
-		r2 |= (DDR_TYPE_LPDDR5 & 7) << SYS_REG2_DDRTYPE_SHIFT | (uint32_t)(nch - 1) << SYS_REG2_NUM_CH_SHIFT |
+		r2 |= (type & 7) << SYS_REG2_DDRTYPE_SHIFT | (uint32_t)(nch - 1) << SYS_REG2_NUM_CH_SHIFT |
 		      (uint32_t)g->row_3_4 << SYS_REG2_ROW_3_4_SHIFT(ch) | 1u << SYS_REG2_CHINFO_SHIFT(ch);
-		r3 |= (DDR_TYPE_LPDDR5 >> 3) << SYS_REG3_DDRTYPE_HIGH_SHIFT;
+		r3 |= (type >> 3) << SYS_REG3_DDRTYPE_HIGH_SHIFT;
 		r2 |= ch ? (uint32_t)(g->ranks - 1) << (SYS_REG2_CH_RANK_SHIFT + SYS_REG2_CH_SHIFT(1)) :
 			   (uint32_t)(g->ranks == 2) << SYS_REG2_CH_RANK_SHIFT;
-		r2 |= ((g->col - 9) & 3u) << (SYS_REG2_CH_COL_SHIFT + sh) | 1u << (SYS_REG2_CH_BK_SHIFT + sh) |
+		r2 |= ((g->col - 9) & 3u) << (SYS_REG2_CH_COL_SHIFT + sh) | (uint32_t)(g->bk != 3) << (SYS_REG2_CH_BK_SHIFT + sh) |
 		      (2u >> 1) << (SYS_REG2_CH_BW_SHIFT + sh) | (2u >> g->dbw) << (SYS_REG2_CH_DBW_SHIFT + sh);
 		r3 |= ((g->col - 9) & 3u) << SYS_REG3_CS1_COL_SHIFT(ch);
 		r2 |= ((g->row[0] - 13) & 3u) << (SYS_REG2_CH_CS0_ROW_SHIFT + sh);
@@ -1481,7 +1505,9 @@ static int handover(void)
 	wr32(PMU1_GRF_OS_REG(3), r3);
 	wr32(PMU1_GRF_OS_REG(4), 0);
 	wr32(PMU1_GRF_OS_REG(5), 0);
-	wr32(PMU1_GRF_OS_REG(6), (PT_CKR == 4) | !!(rd32(DDRPHY0_BASE + CAL_CON0) & CAL_CON0_LP5_16BANK_MODE) << OS_REG6_16BANK_SHIFT);
+	/* LPDDR4X: 0, as the vendor trainer leaves it */
+	wr32(PMU1_GRF_OS_REG(6), mem_lp4 ? 0 :
+	     (PT_CKR == 4) | !!(rd32(DDRPHY0_BASE + CAL_CON0) & CAL_CON0_LP5_16BANK_MODE) << OS_REG6_16BANK_SHIFT);
 	wr32(PMU0_GRF_OS_REG(18), w);
 	wr32(PMU0_GRF_OS_REG(19), m);
 	print("handover: OS_REG2 %08x, OS_REG3 %08x, %lu MB\n", r2, r3, total_bytes() >> 20);

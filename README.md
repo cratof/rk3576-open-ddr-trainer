@@ -18,7 +18,8 @@ you run it on a board. The vendor trainer is Rockchip's `ddr-v1.15`.
 |---|---|---|
 | LPDDR5: init, detection of the memory, training, tuning | yes | yes |
 | LPDDR5X | not tested: no board with it | not tested here |
-| LPDDR4, LPDDR4X | no: the trainer stops with a message | yes; not studied here |
+| LPDDR4X | work in progress: 528 MHz on one board, see [docs/lpddr4.md](docs/lpddr4.md) | yes, 2112 MHz |
+| LPDDR4 | no | yes; not studied here |
 | Operating points | one, 2736 MHz; 528 MHz as a build option (note 1) | four: 534, 1320, 1968 and 2736 MHz |
 | Data for frequency scaling at run time | not written (note 1) | written |
 | Address map and memory description (OS registers) for the next stage | written, same values as the vendor trainer | written |
@@ -157,8 +158,8 @@ section each step implements and what is taken from the vendor trainer's behavio
 - The trainer writes drive strength, termination and reference voltage settings. The values in this repository
   are the ones the vendor trainer uses on the first 8 GB test board. Do not change them, and do not run this
   on another board design, without knowing what that board needs: wrong values can damage hardware.
-- LPDDR4 and LPDDR4X are not supported. The trainer stops with a message if channel 0 does not answer as
-  LPDDR5.
+- LPDDR4X is work in progress (one board, 528 MHz) and LPDDR4 is not supported. The trainer stops with a
+  message if channel 0 answers neither as LPDDR5 nor as LPDDR4X.
 - Nothing here writes to storage. Keep it that way while testing: load over USB into RAM.
 
 ## Quick start

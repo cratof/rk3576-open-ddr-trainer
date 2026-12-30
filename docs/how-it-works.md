@@ -265,7 +265,8 @@ Step 41 of the list is the training (section 6).
 In `train.c`, after the detection pass, per channel:
 
 - The read-delay sweep (`rd_sweep()`, section 6), here by reads of MR12. No answer on channel 0 means there
-  is no LPDDR5 memory: the run ends with a FAIL line. No answer on channel 1: the channel is left out.
+  is no LPDDR5 memory: `trainer_main()` then tries LPDDR4X (`docs/lpddr4.md`). No answer on channel 1: the
+  channel is left out.
 - MR8 of rank 0. A second rank counts as fitted if MR12, MR5 and MR14 read the same on rank 0 and rank 1;
   then MR8 of rank 1 is read as well.
 - Timeouts. A mode register read has 50 ms. A read of MR8 (or of MR0, below) that times out ends the run
@@ -508,6 +509,8 @@ runs of earlier builds. They differ from this list in three places: the `timer:`
 | `read chN: WARNING the passing values are not one run: mask .., n..n used` | `rd_sweep()`, before the line above, if a value between passing ones failed: bit n of the mask is set if the value n passed | 4, 6 |
 | `detect chN: n ranks, MR8 .. .., rows n n, 16-bit dies, n MB` | `lp5_detect()` | 4 |
 | `detect chN: no answer, channel not used` | `lp5_detect()`, for a channel 1 that is not fitted | 4 |
+| `detect: no LPDDR5 memory answers on channel 0, trying LPDDR4X` | `trainer_main()` | 4 |
+| `init: LPDDR4X detection pass at CK n MHz, DLL lock x x` (or `final pass`) | `lp4_init()`, see `docs/lpddr4.md` | 3, 5 |
 | `detect chN: rank R (16-bit) uses byte-mode latencies` | `lp5_detect()` | 4 |
 | `detect: WARNING channels differ in die width; latencies follow channel 0 (untested)` | `lp5_detect()` | 4 |
 | `wr chN: rank0 centre .. .. cycles .. .., rank1 centre .. .. cycles .. ..` | `wr_train_high()` | 6 |
@@ -545,7 +548,10 @@ prints what went wrong:
 | `FAIL init: <wait>: <address> is <value>, want <value> in <mask>` | `wait_bits()` | the same for a register of no channel: "firewall request", "address map update" (the second also at the hand-over) |
 | `FAIL init chN: <step>: the controller does not acknowledge sw_done` | `window_close()` | a programming window was not closed within 10 ms |
 | `FAIL init chN: MRn write` | `mode_registers()` | a mode register write did not go out |
-| `FAIL detect: no LPDDR5 memory answers on channel 0 (other memory types are not supported)` | `lp5_detect()` | no read delay gives a correct read of MR12 |
+| `FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0` | `trainer_main()` | `lp5_detect()` found no read delay that gives a correct read of MR12, after `lp5_init(0)` and again after `lp4_init(0)` |
+| `FAIL detect chN: LPDDR4X ranks of different die width (MR8 .. ..) are not supported` | `lp5_detect()` | |
+| `FAIL init chN: LPDDR4X with n rank(s), rows n n: only two ranks with equal rows are implemented` | `lp4_ctl_addrmap()` | see `docs/lpddr4.md` |
+| `FAIL init chN: MR13 or MR14 write` | `lp4_init()` | |
 | `FAIL detect chN: the read of MRn of rank R timed out` | `lp5_detect()` | MR8, or MR0 |
 | `FAIL detect chN: MR8 of rank R is .., a reserved density code` | `lp5_detect()` | |
 | `FAIL detect chN: MR8 .. ..: one rank has a 3/4-size density and the other has not, which is not supported` | `lp5_detect()` | |

@@ -385,6 +385,13 @@
 /* SCHD_CMD_CON0: options of the scheduler's commands; bit 0 CAS_EN_APB. */
 #define SCHD_CMD_CON0		0xa70
 
+/*
+ * LP4_MR_OP0, LP4_MR_OP1: mode register values of an LPDDR4 memory that the PHY uses for the commands of its
+ * own trainings. OP0: MR12 [31:24], MR11 [23:16], MR2 [15:8], MR1 [7:0]. OP1: MR13 [7:0].
+ */
+#define LP4_MR_OP0		0xa80
+#define LP4_MR_OP1		0xa84
+
 /* LP5_MR_OP0, mode register values the scheduler uses: [7:0] MR10, [15:8] MR11, [23:16] MR12, [31:24] MR16. */
 #define LP5_MR_OP0		0xa88
 /* LP5_MR_OP1: [7:0] MR17, [15:8] MR18. */

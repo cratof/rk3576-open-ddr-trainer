@@ -93,6 +93,14 @@ extern struct lp5_geom geom[2];
  */
 int lp5_init(int final);	/* lp5init.c: reset and init of both channels */
 int lp5_detect(void);		/* train.c: read which memory is fitted into geom[] */
+#define DETECT_NO_ANSWER	1	/* lp5_detect(): channel 0 does not answer as the memory type that was set up */
+int lp4_init(int final);	/* lp4init.c: lp5_init() for LPDDR4X; lp5_detect() and train_and_test() serve both */
+
+/*
+ * The memory type in work: 0 = LPDDR5, 1 = LPDDR4X. lp4_init() sets it; train.c reads it where the two types
+ * differ. Defined in lp4init.c.
+ */
+extern int mem_lp4;
 int train_and_test(void);	/* train.c: training, tuning, memory tests, hand-over to the next boot stage */
 
 /* lp5init.c: program the address decoding of the two channels in SYS_SGRF; also used for the hand-over. */

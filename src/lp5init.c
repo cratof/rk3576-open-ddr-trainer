@@ -51,6 +51,7 @@
 #include "soc.h"
 #include "ddrctl.h"
 #include "ddrphy.h"
+#include "init.h"
 
 /*
  * The register values that depend on the frequency and on the die width are in build/lp5_point.h, generated
@@ -81,42 +82,19 @@ struct lp5_geom geom[2] = {
 	{ .present = 1, .ranks = 2, .row = { 17, 17 }, .col = 10, .bk = 4, .dbw = 1 },
 };
 
-/* The blocks and the SoC-side signals of one channel. */
-struct chan {
-	int ch;				/* 0 or 1: the number of the channel in console lines */
-	uint32_t ctl, phy, cru;		/* bases: DDR controller, DDR PHY, DDRn_CRU (the PHY's PLLs, clock mux, resets) */
-	/*
-	 * DDR_GRF_CHx_PHY_CON0: ddrphy2xclkgate_enable, the dfi_init_complete override, dvfs_clk_mode. The TRM
-	 * step list also names a "PHY_CON1", which is not in the register list (see soc.h).
-	 */
-	uint32_t grf_phy_con0;
-	uint32_t grf_con2;		/* DDR_GRF_CHx_CON2: pre_dfi0_cs_combo, the chip selects driven from the GRF */
-	uint32_t rst_reg;		/* CRU_SOFTRST_CON21 (channel 0) or CON22 (channel 1), with the two bits: */
-	uint32_t rst_dfi;		/*   resetn_dfi: the "rst_n of DDRPHY" of step 8 */
-	uint32_t rst_presetn_ctl;	/*   presetn_ddr_upctl, the controller's APB reset: "presetn of DDRCTL", step 14 */
-	/*
-	 * CRU_SOFTRST_CON25 or CON26: resetn_ddr_upctl (the controller core) and aresetn_ddr_upctl_0..4 (its five
-	 * AXI ports), bits 6:1. They are written with the mask RST_UPCTL_ALL, 0x7f, as the vendor trainer does:
-	 * bit 0 is reserved in the TRM.
-	 */
-	uint32_t rst_ctl;
-};
-
-static const struct chan chans[2] = {
+/* The two channels; struct chan is in init.h. */
+const struct chan chans[2] = {
 	{ 0, DDRCTL0_BASE, DDRPHY0_BASE, DDR0_CRU_BASE, DDR_GRF_CHA_PHY_CON0, DDR_GRF_CHA_CON2,
 	  CRU_SOFTRST_CON(21), RST_DFI_CH0, RST_PRESETN_UPCTL_CH0, CRU_SOFTRST_CON(25) },
 	{ 1, DDRCTL1_BASE, DDRPHY1_BASE, DDR1_CRU_BASE, DDR_GRF_CHB_PHY_CON0, DDR_GRF_CHB_CON2,
 	  CRU_SOFTRST_CON(22), RST_DFI_CH1, RST_PRESETN_UPCTL_CH1, CRU_SOFTRST_CON(26) },
 };
 
-/* For wait_bits(): the register belongs to no channel. */
-#define NO_CHAN		(-1)
-
 /*
  * Wait until (register & mask) == want. Returns 0, or -1 after 200 ms with a FAIL line that names the channel
  * ch (none for NO_CHAN), the wait and the register.
  */
-static int wait_bits(int ch, uint32_t addr, uint32_t mask, uint32_t want, const char *what)
+int wait_bits(int ch, uint32_t addr, uint32_t mask, uint32_t want, const char *what)
 {
 	uint64_t t0 = timer_ticks();
 
@@ -139,7 +117,7 @@ static int wait_bits(int ch, uint32_t addr, uint32_t mask, uint32_t want, const 
  * The windows are opened with ddrctl_sw_done(ctl, 0) directly, and its result is not looked at: an opening
  * that is not acknowledged is not reported, and the writes of the window are made all the same.
  */
-static int window_close(const struct chan *c, const char *step)
+int window_close(const struct chan *c, const char *step)
 {
 	if (!ddrctl_sw_done(c->ctl, 1))
 		return 0;
@@ -186,7 +164,7 @@ int sgrf_set_map(const uint32_t v[7])
  * register description, and what the writes to them do is not identified.
  * Returns 0, or -1 with a FAIL line if a request is not acknowledged.
  */
-static int soc_prepare(void)
+int soc_prepare(void)
 {
 	/* No interleaving, two channels: channel 0 at DRAM_BASE, channel 1 at DRAM_CH1_BASE. */
 	static const uint32_t plain_map[7] = { HIWORD(0xfff, 0x88), 2, 0, 0, 0, 0, 0 };
@@ -225,7 +203,7 @@ static int soc_prepare(void)
  * Step 2: the A PLL in bypass passes the 24 MHz oscillator on, so clk_phy2x is 24 MHz. That is the state
  * after power-on; the write matters in the second pass, which finds the PLL running at the detection point.
  */
-static void pll_bypass(const struct chan *c)
+void pll_bypass(const struct chan *c)
 {
 	wr_masked(c->cru + PLL_CON0, PLL_BYPASS, PLL_BYPASS);
 }
@@ -247,7 +225,7 @@ static void pll_bypass(const struct chan *c)
  *   - The waits of 5, 10 and 50 us are the vendor trainer's. The TRM asks for at least 10 periods of
  *     clk_phy2x after steps 4, 5 and 6, which is 0.42 us at 24 MHz.
  */
-static void chan_reset(const struct chan *c)
+void chan_reset(const struct chan *c)
 {
 	/* 2: clk_phy2x = 24 MHz */
 	pll_bypass(c);
@@ -294,6 +272,51 @@ static void chan_reset(const struct chan *c)
 	udelay(10);
 	wr_masked(c->rst_reg, c->rst_presetn_ctl, 0);
 	udelay(50);
+}
+
+/*
+ * The third group of ctl_config(): port and scheduler settings of the controller, values from the vendor
+ * trainer's list of per-channel performance settings ("ch_perf" in research/blob/5-scan-handover-data.md).
+ * Written while the controller's core is in reset. lp4init.c uses it as well: the vendor trainer leaves the
+ * same values on LPDDR4X.
+ */
+void ctl_perf_config(const struct chan *c)
+{
+	uint32_t b = c->ctl;
+
+	wr32(b + RFSHMOD0, RFSHMOD0_PER_BANK_REFRESH | 0x36);		/* per-bank refresh, refresh_burst 0x36 */
+	for (int n = 0; n < CTL_NPORTS; n++) {
+		/*
+		 * read side: ordered reads and writes, page match, aging, rd_port_priority 0xff; port 0 also takes
+		 * the urgent signal
+		 */
+		wr32(b + PCFGR(n), n ? PCFGR_RDWR_ORDERED_EN | PCFGR_RD_PORT_PAGEMATCH_EN | PCFGR_RD_PORT_AGING_EN | 0xff :
+				       PCFGR_RDWR_ORDERED_EN | PCFGR_RD_PORT_PAGEMATCH_EN | PCFGR_RD_PORT_URGENT_EN |
+				       PCFGR_RD_PORT_AGING_EN | 0xff);
+		/* write side: page match, aging, wr_port_priority 0xff */
+		wr32(b + PCFGW(n), PCFGW_WR_PORT_PAGEMATCH_EN | PCFGW_WR_PORT_AGING_EN | 0xff);
+		/*
+		 * QoS level that separates region 0 from region 1: rqos_map_level1, and wqos_map_level1 with
+		 * wqos_map_level2 = 3. The vendor trainer's list has no such entry for port 1, which keeps its
+		 * reset values.
+		 */
+		if (n != 1) {
+			wr32(b + PCFGQOS0(n), n == 2 || n == 3 ? 3 : 2);
+			wr32(b + PCFGWQOS0(n), n == 2 || n == 3 ? 0x303 : 0x302);
+		}
+		wr32(b + PCFGQOS1(n), 0x00000080);		/* rqos_map_timeoutb 0x80 */
+		wr32(b + PCFGWQOS1(n), 0x00800080);		/* wqos_map_timeout1 and wqos_map_timeout2 0x80 */
+	}
+	wr32(b + PCCFG, PCCFG_PAGEMATCH_LIMIT | PCCFG_GO2CRITICAL_EN);
+	/* visible_window_limit_rd and _wr 4 (255 commands), delay_switch_write 2 (the reset value) */
+	wr32(b + SCHED1, 4u << SCHED1_VISIBLE_WINDOW_LIMIT_RD_SHIFT | 4u << SCHED1_VISIBLE_WINDOW_LIMIT_WR_SHIFT |
+			 2u << SCHED1_DELAY_SWITCH_WRITE_SHIFT);
+	/*
+	 * The reset value with pageclose off, lpr_num_entries 0x2f and bit 15 set. Bit 15 is
+	 * lpddr4_opt_act_timing, which the TRM says is ignored when the memory is not LPDDR4.
+	 */
+	wr32(b + SCHED0, SCHED0_OPT_VPRW_SCH | SCHED0_LPDDR5_OPT_ACT_TIMING | SCHED0_LPDDR4_OPT_ACT_TIMING |
+			 0x2fu << SCHED0_LPR_NUM_ENTRIES_SHIFT | SCHED0_OPT_WRCAM_FILL_LEVEL | SCHED0_RDWR_SWITCH_POLICY_SEL);
 }
 
 /*
@@ -370,40 +393,7 @@ static void ctl_config(const struct chan *c, const struct lp5_geom *g)
 	for (int f = 0; f < CTL_NFREQ; f++)
 		wr32(b + ZQSET1TMG1(f), 0x020f0000);
 
-	/* Third group: port and scheduler settings. */
-	wr32(b + RFSHMOD0, RFSHMOD0_PER_BANK_REFRESH | 0x36);		/* per-bank refresh, refresh_burst 0x36 */
-	for (int n = 0; n < CTL_NPORTS; n++) {
-		/*
-		 * read side: ordered reads and writes, page match, aging, rd_port_priority 0xff; port 0 also takes
-		 * the urgent signal
-		 */
-		wr32(b + PCFGR(n), n ? PCFGR_RDWR_ORDERED_EN | PCFGR_RD_PORT_PAGEMATCH_EN | PCFGR_RD_PORT_AGING_EN | 0xff :
-				       PCFGR_RDWR_ORDERED_EN | PCFGR_RD_PORT_PAGEMATCH_EN | PCFGR_RD_PORT_URGENT_EN |
-				       PCFGR_RD_PORT_AGING_EN | 0xff);
-		/* write side: page match, aging, wr_port_priority 0xff */
-		wr32(b + PCFGW(n), PCFGW_WR_PORT_PAGEMATCH_EN | PCFGW_WR_PORT_AGING_EN | 0xff);
-		/*
-		 * QoS level that separates region 0 from region 1: rqos_map_level1, and wqos_map_level1 with
-		 * wqos_map_level2 = 3. The vendor trainer's list has no such entry for port 1, which keeps its
-		 * reset values.
-		 */
-		if (n != 1) {
-			wr32(b + PCFGQOS0(n), n == 2 || n == 3 ? 3 : 2);
-			wr32(b + PCFGWQOS0(n), n == 2 || n == 3 ? 0x303 : 0x302);
-		}
-		wr32(b + PCFGQOS1(n), 0x00000080);		/* rqos_map_timeoutb 0x80 */
-		wr32(b + PCFGWQOS1(n), 0x00800080);		/* wqos_map_timeout1 and wqos_map_timeout2 0x80 */
-	}
-	wr32(b + PCCFG, PCCFG_PAGEMATCH_LIMIT | PCCFG_GO2CRITICAL_EN);
-	/* visible_window_limit_rd and _wr 4 (255 commands), delay_switch_write 2 (the reset value) */
-	wr32(b + SCHED1, 4u << SCHED1_VISIBLE_WINDOW_LIMIT_RD_SHIFT | 4u << SCHED1_VISIBLE_WINDOW_LIMIT_WR_SHIFT |
-			 2u << SCHED1_DELAY_SWITCH_WRITE_SHIFT);
-	/*
-	 * The reset value with pageclose off, lpr_num_entries 0x2f and bit 15 set. Bit 15 is
-	 * lpddr4_opt_act_timing, which the TRM says is ignored when the memory is not LPDDR4.
-	 */
-	wr32(b + SCHED0, SCHED0_OPT_VPRW_SCH | SCHED0_LPDDR5_OPT_ACT_TIMING | SCHED0_LPDDR4_OPT_ACT_TIMING |
-			 0x2fu << SCHED0_LPR_NUM_ENTRIES_SHIFT | SCHED0_OPT_WRCAM_FILL_LEVEL | SCHED0_RDWR_SWITCH_POLICY_SEL);
+	ctl_perf_config(c);		/* third group */
 
 	wr32(b + ZQCTL0, ZQCTL0_DIS_AUTO_ZQ);	/* no automatic ZQ commands yet: zq_calibrate() switches them on */
 	wr32(b + MSTR2, 0);			/* target_frequency: timing set 0 */
@@ -417,7 +407,7 @@ static void ctl_config(const struct chan *c, const struct lp5_geom *g)
  * TRM DDRPHY_ZQ_CON0: the drive and termination fields of that register take effect at a 0 to 1 change of
  * zq_manual_str or during a frequency change. zq_calibrate() and pll_switch() come later in the sequence.
  */
-static void phy_zq_config(const struct chan *c)
+void phy_zq_config(const struct chan *c)
 {
 	wr32(c->phy + ZQ_CON0, PT_ZQ_CON0);	/* drive strength and termination of the command pads, calibration control */
 	wr32(c->phy + ZQ_CON3, PT_ZQ_CON3);	/* drive strength of the two data bytes and of CK */
@@ -516,7 +506,7 @@ static void ctl_addrmap(const struct chan *c, struct lp5_geom *g)
  *     writes neither register.
  * Returns 0, or -1 with a FAIL line if the controller does not acknowledge the end of the programming window.
  */
-static int ctl_release(const struct chan *c)
+int ctl_release(const struct chan *c)
 {
 	/* 16: core and AXI ports out of reset */
 	wr_masked(c->rst_ctl, RST_UPCTL_ALL, 0);
@@ -650,12 +640,12 @@ static int mode_registers(const struct chan *c, const struct lp5_geom *g)
  *      in ZQ_CON1 is also read and printed, one line per channel.
  * Returns 0, or -1 with a FAIL line if a wait runs out. The PHY's own fail flag, zq_mon, is printed with the
  * codes and does not end the run.
+ * Part 1 is mem_zq_calibrate() and part 3 phy_zq_calibrate(): lp4init.c calls the two in another order.
  */
-static int zq_calibrate(const struct chan *c)
+int mem_zq_calibrate(const struct chan *c)
 {
-	uint32_t b = c->ctl, p = c->phy, zq;
+	uint32_t b = c->ctl;
 
-	/* 1. */
 	wr32(b + ZQCTL0, rd32(b + ZQCTL0) | ZQCTL0_DIS_AUTO_ZQ);
 	if (wait_bits(c->ch, b + OPCTRLSTAT, OPCTRLSTAT_ZQ_CALIB_SHORT_BUSY, 0, "ZQ command idle"))
 		return -1;
@@ -663,12 +653,16 @@ static int zq_calibrate(const struct chan *c)
 	if (wait_bits(c->ch, b + OPCTRLSTAT, OPCTRLSTAT_ZQ_CALIB_SHORT_BUSY, 0, "ZQ command"))
 		return -1;
 	wr32(b + ZQCTL0, rd32(b + ZQCTL0) & ~ZQCTL0_DIS_AUTO_ZQ);
-	/* 2. */
-	if (wait_bits(c->ch, b + STAT, STAT_OPERATING_MODE_MASK, STAT_OPERATING_MODE_NORMAL, "normal operating mode"))
-		return -1;
+	return 0;
+}
+
+/* Part 3 of zq_calibrate(), step 33: the ZQ calibration of the PHY's own drivers, with the report line. */
+int phy_zq_calibrate(const struct chan *c)
+{
+	uint32_t p = c->phy, zq;
 
 	/*
-	 * 3. ctrl_zq_clk_div = 7: the ZQ clock is clk_dfi / ((7 + 1) * 2). The TRM wants the field set before the
+	 * ctrl_zq_clk_div = 7: the ZQ clock is clk_dfi / ((7 + 1) * 2). The TRM wants the field set before the
 	 * first calibration, between 1 and 7, and not changed afterwards.
 	 */
 	wr32(p + ZQ_CON2, (rd32(p + ZQ_CON2) & ~ZQ_CON2_CTRL_ZQ_CLK_DIV_MASK) | 7);
@@ -698,6 +692,15 @@ static int zq_calibrate(const struct chan *c)
 	return 0;
 }
 
+/* The three parts in order, for LPDDR5: see the comment above mem_zq_calibrate(). */
+static int zq_calibrate(const struct chan *c)
+{
+	if (mem_zq_calibrate(c) ||
+	    wait_bits(c->ch, c->ctl + STAT, STAT_OPERATING_MODE_MASK, STAT_OPERATING_MODE_NORMAL, "normal operating mode"))
+		return -1;
+	return phy_zq_calibrate(c);
+}
+
 /*
  * Step 34 for one channel: clk_phy2x from 24 MHz to the frequency of the point, inside the frequency-change
  * handshake between controller and PHY: dfi_init_start high, PHY clock stopped, new clock, dfi_init_start
@@ -715,9 +718,11 @@ static int zq_calibrate(const struct chan *c)
  *     pclk_ddr_root after both channels have switched.
  * TRM DnAPLL_CON0 and CON1: the PLL has to be in reset (resetb = 1) while M or P change, M is 64 to 1023,
  * S 0 to 6.
+ * div_reset = 0 leaves out the reset of the PHY's clock divider: the vendor trainer does not assert it for
+ * LPDDR4X, and writes the release all the same. lp5_init() passes 1.
  * Returns 0, or -1 with a FAIL line if a wait runs out or a programming window is not acknowledged.
  */
-static int pll_switch(const struct chan *c)
+int pll_switch(const struct chan *c, int div_reset)
 {
 	uint32_t b = c->ctl;
 
@@ -730,8 +735,10 @@ static int pll_switch(const struct chan *c)
 		return -1;
 	/* gate clk_phy2x, put the PHY's clock divider into reset */
 	wr_masked(c->grf_phy_con0, GRF_PHY2XCLKGATE_ENABLE, 0);
-	udelay(1);
-	wr_masked(c->cru + DCRU_SOFTRST0, RST_PHY2XDIV, RST_PHY2XDIV);
+	if (div_reset) {
+		udelay(1);
+		wr_masked(c->cru + DCRU_SOFTRST0, RST_PHY2XDIV, RST_PHY2XDIV);
+	}
 	wr_masked(c->grf_phy_con0, GRF_PHY_DVFS_CLK_MODE_MASK, 0);	/* dvfs_clk_mode = 0: normal mode */
 
 	/* the A PLL: bypass, reset, new dividers, out of reset, wait for the lock, bypass off */
@@ -774,7 +781,7 @@ static int pll_switch(const struct chan *c)
  * list ends with the select bit.
  * Returns 0, or -1 with a FAIL line if the DLL does not lock.
  */
-static int dll_lock(const struct chan *c)
+int dll_lock(const struct chan *c)
 {
 	uint32_t p = c->phy;
 
@@ -802,7 +809,7 @@ static int dll_lock(const struct chan *c)
  * the controller's AXI ports (TRM 7.3.1.1, 7.3.1.2). It lists the INTERCONNECT block in the address map only,
  * so the seven registers there are written by offset, meaning not identified.
  */
-static void bus_settings(void)
+void bus_settings(void)
 {
 	static const struct { uint32_t addr, val; } v[] = {
 		/*
@@ -960,7 +967,7 @@ int lp5_init(int final)
 		/* sw_init_int = 0. The first mode register write cleared it already; written as the vendor trainer does. */
 		wr32(c->ctl + MRCTRL0, rd32(c->ctl + MRCTRL0) & ~MRCTRL0_SW_INIT_INT);
 		/* ZQ command to the memory; 30: wait for normal operating mode; 33: PHY ZQ calibration; 34: PLL */
-		if (zq_calibrate(c) || pll_switch(c))
+		if (zq_calibrate(c) || pll_switch(c, 1))
 			return -1;
 	}
 	/*

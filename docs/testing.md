@@ -222,7 +222,7 @@ of the failed runs is not known. A run that does not finish within 500 ms is not
    | `FAIL init ch<n>: <step>: <address> is <value>, want <value> in <mask>` | init: a wait ran out after 200 ms. The line has the register, what it holds and which bits were waited for. `<step>` names the wait, for example `PLL lock`, `DLL lock`, `normal operating mode` or `PHY ZQ calibration`. Two waits belong to no channel and start `FAIL init:` (`firewall request`, `address map update`) |
    | `FAIL init ch<n>: <step>: the controller does not acknowledge sw_done` | init: the controller did not close a programming window |
    | `FAIL init ch<n>: MR<number> write` | init: a mode register write did not finish within 10 ms |
-   | `FAIL detect: no LPDDR5 memory answers on channel 0 (other memory types are not supported)` | no read delay gives the expected answer to a mode register read on channel 0 |
+   | `FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0` | no read delay gives the expected answer to a mode register read on channel 0, neither after the LPDDR5 init nor after the LPDDR4X init |
    | `FAIL detect ch<n>: the read of MR<number> of rank <r> timed out` | a mode register read did not finish within 50 ms |
    | `FAIL detect ch<n>: MR8 of rank <r> is <value>, a reserved density code` | the memory answers with a density code above that of 32 Gbit |
    | `FAIL detect ch<n>: rank <r> is 16-bit, rank <r> byte mode, and rank <r> cannot use byte-mode latencies` | the two ranks of a channel have dies of different width, and the 16-bit one cannot work with the latencies of the other |

@@ -131,6 +131,7 @@ static void icache_enable(void)
 int trainer_main(void)
 {
 	uint32_t reads, slow, fast;
+	int det;
 
 	uart_init();
 	print("\nopen-ddr rk3576 stage0 " BUILD_ID "\n");
@@ -157,10 +158,25 @@ int trainer_main(void)
 	/* Detection pass, detection, final pass (lp5init.c, train.c, lp5init.c). */
 	if (lp5_init(0))
 		return fail("init for the detection (lp5_init(0))", RET_INIT);
-	if (lp5_detect())
-		return fail("detection of the memory (lp5_detect())", RET_INIT);
-	if (lp5_init(1))
-		return fail("init at the operating point (lp5_init(1))", RET_INIT);
+	det = lp5_detect();
+	if (det == DETECT_NO_ANSWER) {
+		/* No LPDDR5 on channel 0: the same steps for LPDDR4X (lp4init.c). Work in progress: CK 528 MHz only. */
+		print("detect: no LPDDR5 memory answers on channel 0, trying LPDDR4X\n");
+		if (lp4_init(0))
+			return fail("LPDDR4X init for the detection (lp4_init(0))", RET_INIT);
+		det = lp5_detect();
+		if (det == DETECT_NO_ANSWER)
+			print("FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0\n");
+		if (det)
+			return fail("detection of the memory (lp5_detect())", RET_INIT);
+		if (lp4_init(1))
+			return fail("LPDDR4X init with the detected geometry (lp4_init(1))", RET_INIT);
+	} else {
+		if (det)
+			return fail("detection of the memory (lp5_detect())", RET_INIT);
+		if (lp5_init(1))
+			return fail("init at the operating point (lp5_init(1))", RET_INIT);
+	}
 #ifdef STOP_AFTER_INIT
 	print("stage0 done, stopping after init\n");
 	uart_flush();
