@@ -25,8 +25,10 @@ Variables on the `make` command line:
 | `EXTRA='<flags>'` | more compiler flags: the `-D` options below |
 | `BUILD_ID=<text>` | the ID in the first console line and in the labels of test runs. Default: the git commit, with `+` if the tree has changes |
 
-Objects are rebuilt when `EXTRA`, `BUILD_ID` or the toolchain change (`build/.flags` records them), and the
-generated header when `POINT` changes, so no `make clean` is needed between builds with different options.
+Objects are rebuilt when `EXTRA`, `BUILD_ID`, `POINT` or the toolchain change (`build/.flags` records them),
+so no `make clean` is needed between builds with different options. The images made from `NIGHTLY` and
+`UBOOT472` (below) are rebuilt when another file is named. Each such change costs a second: the Makefile
+waits before it records the new setting, so that the rebuild also happens where file times are whole seconds.
 
 Every build first runs `python3 tools/gen_point.py check`. It compares the register values that
 `tools/lp5model.py` and `tools/gen_point.py` compute with the writes of the vendor trainer (Rockchip's DDR
@@ -54,7 +56,7 @@ The header of `src/main.c` has the same list.
 |---|---|---|
 | `-DNO_TUNE` | `src/train.c` | skip the tuning of reference voltages and receivers (`tune_channel()`) |
 | `-DFORCE_RANKS=1` | `src/train.c` | use only rank 0 of two fitted ranks: exercises the one-rank path on a two-rank board |
-| `-DMEMTEST_FULL=<n>` | `src/train.c` | after the other tests, n passes of a pattern test over every word of the detected memory. `make memtest PASSES=n` builds and runs it |
+| `-DMEMTEST_FULL=<n>` | `src/train.c` | after the other tests, n passes of a pattern test over every word of the detected memory, a gigabyte at a time, with the megabytes tested in its last line. `make memtest PASSES=n` builds and runs it |
 | `-DRETENTION=<seconds>` | `src/train.c` | only with `MEMTEST_FULL`, and in place of its passes: write 256 MB, verify, wait, verify again. Prints `retention: verify 0: <count> wrong words` for the first verify, the same with `verify 1` for the second, and `bad <address>` for some of the wrong words |
 | `-DSTOP_AFTER_INIT` | `src/main.c` | return 0 after the final init pass, without training and tests. The last line is then `stage0 done, stopping after init` |
 | `-DSELFTEST=<address>` | `src/main.c` | after the tests, read this address through `probe_rd32()` and then directly, to try the fault handling: an address that does not answer ends the run with return code `0xe0 + n` |

@@ -79,7 +79,7 @@ void udelay(uint32_t us);
  *   row[r]     row address bits of rank r (0 for a rank that is not fitted)
  *   col, bk    column and bank address bits
  *   dbw        die width: 1 = 16-bit dies, 0 = 8-bit dies in byte mode
- *   row_3_4    1 for the densities that have 3/4 of a power of two (3, 6, 12, 24 Gb)
+ *   row_3_4    1 for the densities that have 3/4 of a power of two (3, 6, 12, 24 Gb); both ranks alike
  *   mr8[r]     mode register 8 of rank r as read
  *   ddrconfig  number of the address-map layout: 6 = two ranks with equal row bits, 2 = everything else. Set by
  *              ctl_addrmap() in lp5init.c, which lp5_init() calls; read by handover() in train.c

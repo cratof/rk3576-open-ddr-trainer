@@ -155,10 +155,11 @@ first 8 GB board and on its second revision none of this was measured.
 
 The code has these paths, and none of them has run on a board:
 
-- Densities other than the two tested, and 3/4-size densities.
+- Densities other than the two tested, and 3/4-size densities. A channel with one rank of a 3/4-size density
+  and one of a full size is refused with a FAIL line.
 - One channel only. Ranks of different size, or channels that differ: the channels are then not interleaved,
   and the code prints a warning.
-- A 16-bit rank beside a byte-mode rank.
+- A 16-bit rank beside a byte-mode rank. The refresh timing is then that of the rank with the larger dies.
 - Any operating point other than 528 and 2736 MHz. From 533 to 1599 MHz the build asks for
   `POINT_UNTESTED=1`; from 533 to 1065 MHz the write training is not the one TRM 7.6.5.4 describes for that
   range, but the one for 1066 MHz and above.
@@ -236,9 +237,8 @@ Timeouts and results that are not looked at:
   cleared.
 - The result of `ddrctl_sw_done(ctl, 0)`, the opening of a programming window, is ignored everywhere. A
   window whose opening is not acknowledged is not reported, and the writes inside it are made all the same.
-  `train.c` (`rd_sweep()`, `set_refresh()`) does not look at the closing either.
-- `tune_channel()` does not look at the results of its mode register writes, and the reads behind the line
-  `read chN rankR:` are printed as they come, also after a timeout.
+  The closing is looked at everywhere, and a window that does not close ends the run with a FAIL line.
+- The reads behind the line `read chN rankR:` are printed as they come, also after a timeout.
 - A read training that does not finish inside the read-delay sweep or the tuning has no console line.
 - If the PRBS engine stopped finishing during the tuning, the first search would still go through all 64
   codes with a timeout of 0.5 s per rank, about a minute for a channel with two ranks, before it fails.

@@ -273,9 +273,10 @@ In `train.c`, after the detection pass, per channel:
   The reads that compare the two ranks are different: there a timeout counts as "no second rank"
   ([status.md](status.md)).
 - The geometry. Column and bank address bits are fixed at 10 and 4. The row address bits of a rank come from
-  the density field of its own MR8: `(code + 1) / 2 + 13`. An odd density code is a 3/4-size density (taken
-  from rank 0). The IO width field of MR8 tells 16-bit dies from 8-bit dies in byte mode, where two dies make
-  up a rank: one more row bit.
+  the density field of its own MR8: `(code + 1) / 2 + 13`. An odd density code is a 3/4-size density. The
+  controller and the hand-over word have one setting for that per channel, so a channel whose two ranks
+  differ in it ends the run with a FAIL line. The IO width field of MR8 tells 16-bit dies from 8-bit dies
+  in byte mode, where two dies make up a rank: one more row bit.
 - A 16-bit rank beside a byte-mode rank must report in MR0 OP[1] that it can work with byte-mode latencies,
   else the run ends with a FAIL line. This case is untested.
 
@@ -315,7 +316,9 @@ Per channel:
    fixed value 6. As the vendor trainer does, every second value up to 18 is tried, and the lowest passing
    value plus 2 is kept (the highest passing value, if that is lower). Up to 799 MHz a pass is a correct
    read of MR12; above, a passing read training of rank 0. The controller's `DFITMG0.dfi_t_rddata_en` is set
-   to match.
+   to match. On the boards tested the passing values were always one run without a gap. If they are not,
+   the choice is made within the longest run, so that the value kept has passed itself, and a WARNING line
+   lists all passing values.
 3. **Read training, `rd_train()`,** of all ranks, above 799 MHz. TRM 7.6.5.3: the PHY finds the window of
    every data line and of the read strobe. The pattern values are the vendor trainer's.
 4. **Write training.** TRM 7.6.5.4 has three settings by frequency: under 533 MHz, from 533 to 1065 MHz, and
@@ -379,7 +382,9 @@ Then, for all channels:
     included, so that `tools/margins.py` can compare captures of both.
 11. **Refresh timing, `set_refresh()`.** The timing tables of an operating point are computed for the largest
     die size. This step replaces `t_rfc_min`, `t_xsr` and `t_pbr2pbr` by the values of the LPDDR5 refresh
-    table for the size of the fitted dies, in one programming window. The controller runs per-bank refresh.
+    table for the size of the fitted dies, in one programming window. The size of a die is the density
+    field of MR8; each rank is looked at by itself and the longest times are taken, so two ranks may differ
+    in density or die width. The controller runs per-bank refresh.
     `t_rfc_min` and `t_pbr2pbr` are refresh registers, and the TRM's text of `RFSHCTL0` asks for a toggle
     of `refresh_update_level` to tell the controller that such registers have changed. `set_refresh()`
     toggles the bit once after the window, because no training follows whose own toggles would do that.
@@ -500,6 +505,7 @@ runs of earlier builds. They differ from this list in three places: the `timer:`
 | `init chN: PHY ZQ codes: pull-up n, pull-down n, zq_mon n (ZQ_CON1 ..)` | `zq_calibrate()`: once per channel in each of the two passes, before the pass's `init:` line | 3 |
 | `init: detection pass at WCK 528 MHz, 16-bit latencies, DLL lock .. ..`, later the same with "final" and the operating point | `lp5_init()` | 3 |
 | `read chN: rdlat n, pass n..n, ttot n` | `rd_sweep()`: the passing range and the value kept | 4, 6 |
+| `read chN: WARNING the passing values are not one run: mask .., n..n used` | `rd_sweep()`, before the line above, if a value between passing ones failed: bit n of the mask is set if the value n passed | 4, 6 |
 | `detect chN: n ranks, MR8 .. .., rows n n, 16-bit dies, n MB` | `lp5_detect()` | 4 |
 | `detect chN: no answer, channel not used` | `lp5_detect()`, for a channel 1 that is not fitted | 4 |
 | `detect chN: rank R (16-bit) uses byte-mode latencies` | `lp5_detect()` | 4 |
@@ -542,6 +548,8 @@ prints what went wrong:
 | `FAIL detect: no LPDDR5 memory answers on channel 0 (other memory types are not supported)` | `lp5_detect()` | no read delay gives a correct read of MR12 |
 | `FAIL detect chN: the read of MRn of rank R timed out` | `lp5_detect()` | MR8, or MR0 |
 | `FAIL detect chN: MR8 of rank R is .., a reserved density code` | `lp5_detect()` | |
+| `FAIL detect chN: MR8 .. ..: one rank has a 3/4-size density and the other has not, which is not supported` | `lp5_detect()` | |
+| `FAIL chN: <step>: the controller does not acknowledge sw_done` | `window_close()` in `train.c` | a programming window was not closed within 10 ms: "dfi_t_rddata_en" (read-delay sweep, also in the detection), "refresh timing" |
 | `FAIL detect chN: rank R is 16-bit, rank R byte mode, and rank R cannot use byte-mode latencies` | `lp5_detect()` | |
 | `FAIL read chN: no read delay works` | `train_and_test()` | the read-delay sweep at the operating point |
 | `FAIL read chN: read training, fail status .. ..` | `train_and_test()` | a line without a window, or the engine did not finish |
@@ -553,6 +561,7 @@ prints what went wrong:
 | `mem chN: word n wrote .. read ..` | `walk_test()` | the first four wrong words of the walking-bit test |
 | `FAIL tune chN: no receiver vref gives an open read eye` | `tune_channel()` | search 1 found no code |
 | `FAIL tune chN: write eye too small, n tx vref values pass` | `tune_channel()` | search 3 found fewer than seven values |
+| `FAIL tune chN: the controller does not send the write of MR14 and MR15 (.., ..)` | `tx_vref_write()` | a mode register write of search 3 did not go out |
 | `FAIL tune chN: training of rank R after tuning` | `tune_channel()` | |
 | `mem: at .. wrote .. read ..` | `addr_test()` | the first six wrong words of an address test |
 | `FAIL exception: vector n, esr .. (class ..), elr .., far ..` | `exc_handler()` | an exception that nothing expected; the return code is `0xe0` + n and no `FAIL:` line follows |
@@ -567,5 +576,5 @@ not fail there ([status.md](status.md)).
 |---|---|
 | `stage0 done, stopping after init` | `-DSTOP_AFTER_INIT`: the last line |
 | `selftest: probe .. -> n (..)`, `selftest: reading it without a probe`, `selftest: no fault, value ..` | `-DSELFTEST=<address>` |
-| `memtest: pass n, GB n done, n wrong words so far`, `memtest: at .. wrote .. read ..` | `-DMEMTEST_FULL=n` |
+| `memtest: pass n, <address> to <address> done, n wrong words so far`, `memtest: at .. wrote .. read ..`, `memtest: n MB tested, n wrong words` | `-DMEMTEST_FULL=n` |
 | `retention: verify n: n wrong words`, `bad <address>` | `-DRETENTION=<seconds>` with `-DMEMTEST_FULL` |

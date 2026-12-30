@@ -30,12 +30,26 @@ build/lp5_point.h: tools/gen_point.py tools/lp5model.py FORCE
 	python3 tools/gen_point.py check
 	python3 tools/gen_point.py $@ $(POINT)
 
-# The compiler and its flags as used for the objects in build/. The recipe runs every time and rewrites the
-# file only when the text differs, so that another EXTRA, BUILD_ID or toolchain rebuilds all objects.
-export FLAGS_STAMP := $(CC) $(CFLAGS)
+# Stamp files: each holds a setting that the files built from it do not show in their own dates. The recipe
+# runs every time and rewrites the file only when the text differs, so that a new setting rebuilds what
+# depends on the stamp. Before it rewrites, it waits a second: where file times are whole seconds (GNU Make
+# 3.81, some file systems) a stamp written in the second of the last build would not count as newer than
+# the files of that build, and they would stay as they are in every later build too.
+#   build/.flags    the compiler, its flags and POINT, for the objects in build/: another EXTRA, BUILD_ID,
+#                   POINT or toolchain rebuilds all of them
+#   build/.nightly, build/.uboot472   the paths of the two input files from outside the repository (see "Tests
+#                   on the bench" below): the images made from them are rebuilt when another file is named,
+#                   whatever its date
+export FLAGS_STAMP := $(CC) $(CFLAGS) POINT=$(POINT)
 build/.flags: FORCE
 	@mkdir -p build
-	@printf '%s\n' "$$FLAGS_STAMP" | cmp -s - $@ || printf '%s\n' "$$FLAGS_STAMP" > $@
+	@printf '%s\n' "$$FLAGS_STAMP" | cmp -s - $@ || { sleep 1; printf '%s\n' "$$FLAGS_STAMP" > $@; }
+build/.nightly: FORCE
+	@mkdir -p build
+	@printf '%s\n' '$(NIGHTLY)' | cmp -s - $@ || { sleep 1; printf '%s\n' '$(NIGHTLY)' > $@; }
+build/.uboot472: FORCE
+	@mkdir -p build
+	@printf '%s\n' '$(UBOOT472)' | cmp -s - $@ || { sleep 1; printf '%s\n' '$(UBOOT472)' > $@; }
 
 build/%.o: src/% $(wildcard src/*.h) Makefile build/lp5_point.h build/.flags
 	@mkdir -p build
@@ -56,7 +70,7 @@ FORCE:
 # Other files in build/ stay: they are made from inputs outside the repository (the second stage of another
 # loader, test images, programs copied from a board) and may not be reproducible here.
 clean:
-	rm -f build/*.o build/*.inc build/lp5_point.h build/.flags
+	rm -f build/*.o build/*.inc build/lp5_point.h build/.flags build/.nightly build/.uboot472
 	rm -f build/open-ddr.elf build/open-ddr.bin build/open-ddr-loader.bin
 
 .PHONY: all clean
@@ -75,7 +89,7 @@ test: all
 # Boot a Linux installer image (U-Boot SPL, TF-A and Linux, all in RAM, nothing written to storage) on top of
 # our DDR init, up to its start screen. NIGHTLY is a loader whose second stage is used; its DDR blob is not.
 NIGHTLY ?= vendor/installer-nightly.bin
-build/stage2.bin: $(NIGHTLY) tools/mkldr.py
+build/stage2.bin: $(NIGHTLY) tools/mkldr.py build/.nightly
 	@mkdir -p build
 	python3 tools/mkldr.py --extract472 $(NIGHTLY) $@
 
@@ -107,7 +121,7 @@ margins: all
 # Start the Linux installed on UFS on top of our DDR init (see tools/ufs-boot.sh). UBOOT472 is the USB
 # second stage of a U-Boot build for this board (SPL + U-Boot proper). Shut Linux down over SSH afterwards.
 UBOOT472 ?= vendor/u-boot-rockchip-usb472.bin
-build/open-ddr-uboot.bin: build/open-ddr.bin $(UBOOT472)
+build/open-ddr-uboot.bin: build/open-ddr.bin $(UBOOT472) build/.uboot472
 	python3 tools/mkldr.py $@ build/open-ddr.bin $(UBOOT472)
 
 ufs-boot: build/open-ddr-uboot.bin
