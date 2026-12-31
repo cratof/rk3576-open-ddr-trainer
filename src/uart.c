@@ -156,7 +156,7 @@ void print(const char *f, ...)
 		switch (*f) {
 		case 'd': {
 			int64_t v = lng ? va_arg(ap, int64_t) : va_arg(ap, int32_t);
-			put_num(v < 0 ? -v : v, 10, width, pad, v < 0);
+			put_num(v < 0 ? -(uint64_t)v : (uint64_t)v, 10, width, pad, v < 0);
 			break;
 		}
 		case 'u':
@@ -176,6 +176,7 @@ void print(const char *f, ...)
 			uart_putc('%');
 			break;
 		default:
+			va_end(ap);
 			return;
 		}
 	}

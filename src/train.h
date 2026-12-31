@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright (C) 2026 Minnie Mann */
 /*
- * Training primitives of train.c that the LPDDR4X code (lp4train.c) uses as well. They are the same for both
- * memory types: the controller and the PHY are driven the same way.
+ * Training primitives of train.c that are not static. No other file calls them at present; they are the same
+ * for both memory types: the controller and the PHY are driven the same way.
  */
 #ifndef TRAIN_H
 #define TRAIN_H

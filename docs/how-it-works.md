@@ -283,8 +283,8 @@ In `train.c`, after the detection pass, per channel:
   else the run ends with a FAIL line. This case is untested.
 
 The result is `geom[]` (`struct lp5_geom` in `io.h`). Byte mode changes the read and write latencies, so the
-final pass picks the operating point for the detected die width. Both channels use the point for channel 0;
-a warning is printed if they differ.
+final pass picks the operating point for the detected die width. One point serves both channels: if the
+channels differ in die width, the run ends with a FAIL line.
 
 ## 5. What follows from the geometry
 
@@ -318,7 +318,8 @@ Per channel:
    fixed value 6. As the vendor trainer does, every second value up to 18 is tried, and the lowest passing
    value plus 2 is kept (the highest passing value, if that is lower). Up to 799 MHz a pass is a correct
    read of MR12; above, a passing read training of rank 0. The controller's `DFITMG0.dfi_t_rddata_en` is set
-   to match. On the boards tested the passing values were always one run without a gap. If they are not,
+   to match; a value whose `dfi_t_rddata_en` would not fit that 7-bit field is not tried. On the boards
+   tested the passing values were always one run without a gap. If they are not,
    the choice is made within the longest run, so that the value kept has passed itself, and a WARNING line
    lists all passing values.
 3. **Read training, `rd_train()`,** of all ranks, above 799 MHz. TRM 7.6.5.3: the PHY finds the window of
@@ -377,8 +378,9 @@ Then, for all channels:
    (10 % up and down, the best seven values in a row), then the receiver offset of every line ("DQ roc"),
    the receiver duty setting of every line ("DQ rds") and the receiver offset of each strobe ("DQS roc").
    Read and write training of each rank and PRBS fine tuning follow once more. A measuring PRBS run that
-   does not finish prints a WARNING line and counts as a closed eye. A read training that does not finish
-   inside one of the searches, or inside the read-delay sweep of step 2, prints nothing.
+   does not finish prints a WARNING line and counts as a closed eye. A read training that fails or does not
+   finish inside one of the searches, or inside the read-delay sweep of step 2, prints nothing; in the three
+   receiver searches the setting it was made with is left out.
 10. **Result print, `print_results()`,** between the lines `results begin` and `results end`: the per-line
     windows in the layout of the vendor trainer's own print, its header line `print_train_result-489: ch=N`
     included, so that `tools/margins.py` can compare captures of both.
@@ -441,8 +443,8 @@ commands (`SCHD_CMD_CON0`: step 42 of 7.6.3).
 
 `handover()` in `train.c` writes, from the geometry:
 
-- **The address decoding in SYS_SGRF** (`sgrf_set_map()`). Two channels with the same layout and the same row
-  bits are interleaved ("stride"): all memory then appears from `0x40000000`. Otherwise the plain map of
+- **The address decoding in SYS_SGRF** (`sgrf_set_map()`). Two channels with the same layout, the same row
+  bits and ranks of the same size are interleaved ("stride"): all memory then appears from `0x40000000`. Otherwise the plain map of
   section 2 stays, with a warning; that case is untested. The values are the vendor trainer's.
 - **`PMU1_GRF_OS_REG2` and `OS_REG3`:** Rockchip's "sys_reg" description of the memory, version 3, which
   U-Boot, TF-A and Linux read. The field positions are those of U-Boot's `sdram_common.h`.
@@ -506,14 +508,13 @@ runs of earlier builds. They differ from this list in three places: the `timer:`
 | `survey: first 8 words of each block, read-only`, then one line per block: name, address, the words or "fault" | `survey()` | 1 |
 | `init chN: PHY ZQ codes: pull-up n, pull-down n, zq_mon n (ZQ_CON1 ..)` | `zq_calibrate()`: once per channel in each of the two passes, before the pass's `init:` line | 3 |
 | `init: detection pass at WCK 528 MHz, 16-bit latencies, DLL lock .. ..`, later the same with "final" and the operating point | `lp5_init()` | 3 |
-| `read chN: rdlat n, pass n..n, ttot n` | `rd_sweep()`: the passing range and the value kept | 4, 6 |
+| `read chN: rdlat n, pass n..n, ttot n` | `rd_sweep()`: the passing range and the value kept. The range ends at the last value tried: at 2736 MHz that is 15 for a read latency of 15, because 17 would need a `dfi_t_rddata_en` of 128 | 4, 6 |
 | `read chN: WARNING the passing values are not one run: mask .., n..n used` | `rd_sweep()`, before the line above, if a value between passing ones failed: bit n of the mask is set if the value n passed | 4, 6 |
 | `detect chN: n ranks, MR8 .. .., rows n n, 16-bit dies, n MB` | `lp5_detect()` | 4 |
 | `detect chN: no answer, channel not used` | `lp5_detect()`, for a channel 1 that is not fitted | 4 |
 | `detect: no LPDDR5 memory answers on channel 0, trying LPDDR4X` | `trainer_main()` | 4 |
 | `init: LPDDR4X detection pass at CK n MHz, DLL lock x x` (or `final pass`) | `lp4_init()`, see `docs/lpddr4.md` | 3, 5 |
 | `detect chN: rank R (16-bit) uses byte-mode latencies` | `lp5_detect()` | 4 |
-| `detect: WARNING channels differ in die width; latencies follow channel 0 (untested)` | `lp5_detect()` | 4 |
 | `wr chN: rank0 centre .. .. cycles .. .., rank1 centre .. .. cycles .. ..` | `wr_train_high()` | 6 |
 | `wr chN: unit n, edges .. .. .. .. .., cycles .. .., fail .. ..` | `wr_train_low()`, in a build for a point up to 532 MHz | 6 |
 | `read chN rankR: MR5 .., MR8 .., MR4 ..` | `train_and_test()` | 6 |
@@ -548,18 +549,23 @@ prints what went wrong:
 | `FAIL init chN: <wait>: <address> is <value>, want <value> in <mask>` | `wait_bits()` in `lp5init.c` | a status did not come within 200 ms: "dfi_init_complete of the DFI init", "ZQ command idle", "ZQ command", "normal operating mode", "PHY ZQ calibration", "dfi_init_complete low before the PLL switch", "PLL lock", "dfi_init_complete after the PLL switch", "DLL lock" |
 | `FAIL init: <wait>: <address> is <value>, want <value> in <mask>` | `wait_bits()` | the same for a register of no channel: "firewall request", "address map update" (the second also at the hand-over) |
 | `FAIL init chN: <step>: the controller does not acknowledge sw_done` | `window_close()` | a programming window was not closed within 10 ms |
+| `FAIL init chN: <step>: the controller does not acknowledge sw_done = 0` | `window_open()` | a programming window was not opened within 10 ms |
 | `FAIL init chN: MRn write` | `mode_registers()` | a mode register write did not go out |
 | `FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0` | `trainer_main()` | `lp5_detect()` found no read delay that gives a correct read of MR12, after `lp5_init(0)` and again after `lp4_init(0)` |
 | `FAIL detect chN: LPDDR4X ranks of different die width (MR8 .. ..) are not supported` | `lp5_detect()` | |
 | `FAIL init chN: LPDDR4X ranks with different row bits (n, n) are not implemented` | `lp4_ctl_addrmap()` | see `docs/lpddr4.md` |
 | `FAIL init chN: MR13 or MR14 write` | `lp4_init()` | |
-| `FAIL detect chN: the read of MRn of rank R timed out` | `lp5_detect()` | MR8, or MR0 |
+| `FAIL detect chN: the read of MRn of rank R timed out` | `lp5_detect()` | MR8, or MR0; MR12, MR5 or MR14 of rank 0 in the comparison of the ranks |
+| `FAIL detect: the channels differ in die width, which is not supported` | `lp5_detect()` | one operating point serves both channels |
 | `FAIL detect chN: MR8 of rank R is .., a reserved density code` | `lp5_detect()` | |
 | `FAIL detect chN: MR8 .. ..: one rank has a 3/4-size density and the other has not, which is not supported` | `lp5_detect()` | |
-| `FAIL chN: <step>: the controller does not acknowledge sw_done` | `window_close()` in `train.c` | a programming window was not closed within 10 ms: "dfi_t_rddata_en" (read-delay sweep, also in the detection), "refresh timing" |
+| `FAIL chN: <step>: the controller does not acknowledge sw_done` | `window_close()` in `train.c` | a programming window was not closed within 10 ms: "dfi_t_rddata_en" (read-delay sweep, also in the detection), "refresh timing", "MR14 in INITMR3" (tuning, LPDDR4X) |
+| `FAIL chN: <step>: the controller does not acknowledge sw_done = 0` | `window_open()` in `train.c` | the same windows, not opened within 10 ms |
+| `FAIL chN: dfi_t_rddata_en n does not fit its field` | `set_dfi_rddata_en()` | a value above 127; the sweep does not try such a value |
 | `FAIL detect chN: rank R is 16-bit, rank R byte mode, and rank R cannot use byte-mode latencies` | `lp5_detect()` | |
 | `FAIL read chN: no read delay works` | `train_and_test()` | the read-delay sweep at the operating point |
 | `FAIL read chN: read training, fail status .. ..` | `train_and_test()` | a line without a window, or the engine did not finish |
+| `FAIL wr chN: the DLL lock value gives no unit for the write delays (MDLL_CON1 ..)` | `wr_train_low()` | the lock value is 0, or 1 in the DLL's normal mode |
 | `FAIL wr chN: training did not finish` | `wr_train_high()`, `wr_train_low()` | the engine did not finish within 500 ms |
 | `FAIL wr chN: write training, fail status .. ..` | `train_and_test()` | a line without a window, or the line above |
 | `prbs chN wr rankR: offset +n -n, eye n+n n+n, 8 runs FAIL` | `prbs_run()` | the last allowed run of an applied PRBS step failed as well |
@@ -568,8 +574,10 @@ prints what went wrong:
 | `mem chN: word n wrote .. read ..` | `walk_test()` | the first four wrong words of the walking-bit test |
 | `FAIL tune chN: no receiver vref gives an open read eye` | `tune_channel()` | search 1 found no code |
 | `FAIL tune chN: write eye too small, n tx vref values pass` | `tune_channel()` | search 3 found fewer than seven values |
+| `FAIL tune chN: write eye too small, of n passing tx vref values no 7 are in a row` | `tune_channel()` | search 3 found seven or more values, with gaps |
 | `FAIL tune chN: the controller does not send the write of MR14 and MR15 (.., ..)` | `tx_vref_write()` | a mode register write of search 3 did not go out |
 | `FAIL tune chN: training of rank R after tuning` | `tune_channel()` | |
+| `tune chN: WARNING read training fails at the strobe receiver reference in use, which is kept` | `tune_channel()` | search 2 found no range: the training failed at the code it started from; the run goes on |
 | `mem: at .. wrote .. read ..` | `addr_test()` | the first six wrong words of an address test |
 | `FAIL exception: vector n, esr .. (class ..), elr .., far ..` | `exc_handler()` | an exception that nothing expected; the return code is `0xe0` + n and no `FAIL:` line follows |
 

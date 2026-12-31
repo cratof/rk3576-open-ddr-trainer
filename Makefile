@@ -110,7 +110,7 @@ boot-test: build/open-ddr-installer.bin
 # The payload in build/ is the test build afterwards; the next make rebuilds it, because the flags differ.
 PASSES ?= 2
 memtest:
-	$(MAKE) EXTRA=-DMEMTEST_FULL=$(PASSES) all
+	$(MAKE) EXTRA='$(EXTRA) -DMEMTEST_FULL=$(PASSES)' all
 	python3 tools/run.py build/open-ddr-loader.bin --label memtest-$(POINT)-$(BUILD_ID) --expect 'stage6 done' --timeout 3600
 .PHONY: memtest
 

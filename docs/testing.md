@@ -58,8 +58,8 @@ The header of `src/main.c` has the same list.
 |---|---|---|
 | `-DNO_TUNE` | `src/train.c` | skip the tuning of reference voltages and receivers (`tune_channel()`) |
 | `-DFORCE_RANKS=1` | `src/train.c` | use only rank 0 of two fitted ranks: exercises the one-rank path on a two-rank board |
-| `-DMEMTEST_FULL=<n>` | `src/train.c` | after the other tests, n passes of a pattern test over every word of the detected memory, a gigabyte at a time, with the megabytes tested in its last line. `make memtest PASSES=n` builds and runs it |
-| `-DRETENTION=<seconds>` | `src/train.c` | only with `MEMTEST_FULL`, and in place of its passes: write 256 MB, verify, wait, verify again. Prints `retention: verify 0: <count> wrong words` for the first verify, the same with `verify 1` for the second, and `bad <address>` for some of the wrong words |
+| `-DMEMTEST_FULL=<n>` | `src/train.c` | after the other tests, n passes of a pattern test over every word of the detected memory, a gigabyte at a time, with the megabytes tested in its last line. n must be at least 1: the build stops otherwise. `make memtest PASSES=n` builds and runs it |
+| `-DRETENTION=<seconds>` | `src/train.c` | only with `MEMTEST_FULL`, and in place of its passes: write 256 MB, verify, wait, verify again. Prints `retention: verify 0: <count> wrong words` for the first verify, the same with `verify 1` for the second, and `bad <address>` for some of the wrong words. It uses the second 256 MB of the memory and ends with `FAIL retention:` if there is less |
 | `-DSTOP_AFTER_INIT` | `src/main.c` | return 0 after the final init pass, without training and tests. The last line is then `stage0 done, stopping after init` |
 | `-DSELFTEST=<address>` | `src/main.c` | after the tests, read this address through `probe_rd32()` and then directly, to try the fault handling: an address that does not answer ends the run with return code `0xe0 + n` |
 
@@ -96,7 +96,7 @@ that overwrites x21 to x28 and then executes an undefined instruction: return co
 | Command | What it does | Time |
 |---|---|---|
 | `make test` | init, detection, training, walking-bit and address tests. Saves a register dump (`regs.json`) if a text copy of the TRM is in `ref/` | 20 s |
-| `make memtest PASSES=2` | builds with `-DMEMTEST_FULL=<PASSES>` and runs it: a pattern over every word of the detected memory, inside the payload. The payload in `build/` is the test build afterwards; the next `make` rebuilds it | 5 min per pass for 8 GB |
+| `make memtest PASSES=2` | builds with `-DMEMTEST_FULL=<PASSES>` and runs it: a pattern over every word of the detected memory, inside the payload. The payload in `build/` is the test build afterwards; the next `make` rebuilds it. Options given in `EXTRA` are kept (`make memtest EXTRA=-DFORCE_RANKS=1`) | 5 min per pass for 8 GB |
 | `make boot-test` | boots a Linux installer image from RAM on top of the trainer, up to its start screen | 1 min |
 | `make linux-memtest MINUTES=10` | boots a RAM-only Linux that runs `stress-ng` with verification. Ends when `MEMTEST PASS` or `MEMTEST FAIL` is on the console | MINUTES + 2 min |
 | `make ufs-boot` | starts the Linux installed on the board's UFS storage on top of the trainer, with U-Boot loaded over USB, and checks it over SSH | 2 min |
@@ -134,7 +134,7 @@ detect ch1: 2 ranks, MR8 19 19, rows 16 16, 16-bit dies, 4096 MB
 init ch0: PHY ZQ codes: pull-up 1, pull-down 6, zq_mon 0 (ZQ_CON1 00140071)
 init ch1: PHY ZQ codes: pull-up 2, pull-down 6, zq_mon 0 (ZQ_CON1 001400b1)
 init: final pass at WCK 2736 MHz, 16-bit latencies, DLL lock b2 b2
-read ch0: rdlat 15, pass 5..17, ttot 7
+read ch0: rdlat 15, pass 5..15, ttot 7
 wr ch0: rank0 centre 006e006e 00730067 cycles 1249249 1249249, rank1 centre 006d006d 00730065 cycles 1249249 1249249
 read ch0 rank0: MR5 ff, MR8 19, MR4 c3
 read ch0 rank1: MR5 ff, MR8 19, MR4 83
@@ -223,19 +223,23 @@ of the failed runs is not known. A run that does not finish within 500 ms is not
    |---|---|
    | `FAIL init ch<n>: <step>: <address> is <value>, want <value> in <mask>` | init: a wait ran out after 200 ms. The line has the register, what it holds and which bits were waited for. `<step>` names the wait, for example `PLL lock`, `DLL lock`, `normal operating mode` or `PHY ZQ calibration`. Two waits belong to no channel and start `FAIL init:` (`firewall request`, `address map update`) |
    | `FAIL init ch<n>: <step>: the controller does not acknowledge sw_done` | init: the controller did not close a programming window |
+   | `FAIL init ch<n>: <step>: the controller does not acknowledge sw_done = 0` | init: the controller did not open a programming window |
    | `FAIL init ch<n>: MR<number> write` | init: a mode register write did not finish within 10 ms |
    | `FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0` | no read delay gives the expected answer to a mode register read on channel 0, neither after the LPDDR5 init nor after the LPDDR4X init |
    | `FAIL detect ch<n>: the read of MR<number> of rank <r> timed out` | a mode register read did not finish within 50 ms |
+   | `FAIL detect: the channels differ in die width, which is not supported` | the two channels have dies of different width; one set of latencies serves both |
    | `FAIL detect ch<n>: MR8 of rank <r> is <value>, a reserved density code` | the memory answers with a density code above that of 32 Gbit |
    | `FAIL detect ch<n>: rank <r> is 16-bit, rank <r> byte mode, and rank <r> cannot use byte-mode latencies` | the two ranks of a channel have dies of different width, and the 16-bit one cannot work with the latencies of the other |
    | `FAIL read ch<n>: no read delay works` | training: the read-delay sweep found no passing value |
    | `FAIL read ch<n>: read training, fail status <bits> <bits>` | read training did not finish or found no window on some line. The two values are the PHY's fail bits of the data lines and of the DM lines |
+   | `FAIL wr ch<n>: the DLL lock value gives no unit for the write delays (MDLL_CON1 <value>)` | write training at a point up to 532 MHz: the PHY's DLL reports a lock value of 0 |
    | `FAIL wr ch<n>: training did not finish` | the write training engine did not finish within 500 ms |
    | `FAIL wr ch<n>: write training, fail status <bits> <bits>` | write training did not finish or found no window on some line |
    | a `prbs` line that ends in `8 runs FAIL`, for example `prbs ch0 wr rank0: offset +0 +0, eye 1023+1023 1023+1023, 8 runs FAIL` | all 8 PRBS runs of this result failed. Margins of 1023 (0x3ff) are what the engine reported in the failed runs that were looked at |
    | `FAIL prbs ch<n> wr rank<r>: run did not finish` | a PRBS run (here a write run) did not finish within 500 ms |
    | `FAIL tune ch<n>: no receiver vref gives an open read eye` | tuning: no reference voltage of the receivers gives a read eye of the required width |
    | `FAIL tune ch<n>: write eye too small, <count> tx vref values pass` | tuning: too few reference voltages of the memory give a write eye |
+   | `FAIL tune ch<n>: write eye too small, of <count> passing tx vref values no 7 are in a row` | tuning: enough reference voltages give a write eye, but not seven next to each other |
    | `FAIL tune ch<n>: training of rank <r> after tuning` | read or write training failed with the tuned settings |
 
    A memory test has no `FAIL` line of its own: its count line shows a number of wrong words other than 0,

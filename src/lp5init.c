@@ -114,14 +114,26 @@ int wait_bits(int ch, uint32_t addr, uint32_t mask, uint32_t want, const char *w
  * Close the programming window of the channel's controller (SWCTL.sw_done = 1, TRM 7.6.1) and wait for the
  * acknowledge. Returns 0, or -1 with a FAIL line that names the channel and the step, if the controller does
  * not acknowledge within the 10 ms of ddrctl_sw_done().
- * The windows are opened with ddrctl_sw_done(ctl, 0) directly, and its result is not looked at: an opening
- * that is not acknowledged is not reported, and the writes of the window are made all the same.
  */
 int window_close(const struct chan *c, const char *step)
 {
 	if (!ddrctl_sw_done(c->ctl, 1))
 		return 0;
 	print("FAIL init ch%d: %s: the controller does not acknowledge sw_done\n", c->ch, step);
+	return -1;
+}
+
+/*
+ * Open the programming window (SWCTL.sw_done = 0) and wait for the acknowledge to go low. Returns 0, or -1
+ * with a FAIL line. The check matters for the closing: if the window did not open, the acknowledge is still
+ * high and window_close() would report success at once. Every window is opened after the controller's core
+ * is out of reset (ctl_release()).
+ */
+int window_open(const struct chan *c, const char *step)
+{
+	if (!ddrctl_sw_done(c->ctl, 0))
+		return 0;
+	print("FAIL init ch%d: %s: the controller does not acknowledge sw_done = 0\n", c->ch, step);
 	return -1;
 }
 
@@ -515,7 +527,8 @@ int ctl_release(const struct chan *c)
 	for (int n = 0; n < CTL_NPORTS; n++)
 		wr32(c->ctl + PCTRL(n), 0);
 	/* 18 to 20 */
-	ddrctl_sw_done(c->ctl, 0);
+	if (window_open(c, "controller out of reset"))
+		return -1;
 	wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) & ~DFI_INIT_COMPLETE_EN);
 	if (window_close(c, "controller out of reset"))
 		return -1;
@@ -727,7 +740,8 @@ int pll_switch(const struct chan *c, int div_reset)
 	uint32_t b = c->ctl;
 
 	/* dfi_init_complete_en = 0, dfi_init_start = 1; the PHY answers by taking dfi_init_complete low */
-	ddrctl_sw_done(b, 0);
+	if (window_open(c, "dfi_init_start before the PLL switch"))
+		return -1;
 	wr32(b + DFIMISC, rd32(b + DFIMISC) & ~DFI_INIT_COMPLETE_EN);
 	wr32(b + DFIMISC, rd32(b + DFIMISC) | DFI_INIT_START);
 	if (window_close(c, "dfi_init_start before the PLL switch") ||
@@ -761,14 +775,16 @@ int pll_switch(const struct chan *c, int div_reset)
 	wr_masked(c->cru + DCRU_SOFTRST0, RST_PHY2XDIV, 0);
 	wr_masked(c->grf_phy_con0, GRF_PHY2XCLKGATE_ENABLE, GRF_PHY2XCLKGATE_ENABLE);
 	/* dfi_init_start = 0; the PHY answers with dfi_init_complete high when it runs at the new frequency */
-	ddrctl_sw_done(b, 0);
+	if (window_open(c, "dfi_init_start = 0 after the PLL switch"))
+		return -1;
 	wr32(b + DFIMISC, rd32(b + DFIMISC) & ~DFI_INIT_START);
 	if (window_close(c, "dfi_init_start = 0 after the PLL switch") ||
 	    wait_bits(c->ch, b + DFISTAT, DFISTAT_DFI_INIT_COMPLETE, DFISTAT_DFI_INIT_COMPLETE,
 		      "dfi_init_complete after the PLL switch"))
 		return -1;
 	/* dfi_init_complete_en = 1: tells the controller that the frequency change is over */
-	ddrctl_sw_done(b, 0);
+	if (window_open(c, "dfi_init_complete_en after the PLL switch"))
+		return -1;
 	wr32(b + DFIMISC, rd32(b + DFIMISC) | DFI_INIT_COMPLETE_EN);
 	return window_close(c, "dfi_init_complete_en after the PLL switch");
 }
@@ -880,13 +896,14 @@ int lp5_init(int final)
 {
 	uint32_t pclk;
 
-	/* Both channels use the point for the die width of channel 0; lp5_detect() warns if they differ. */
+	/* Both channels use the point for the die width of channel 0; lp5_detect() refuses channels that differ. */
 	pt = &points[final ? (geom[0].dbw ? POINT_16BIT : POINT_BYTEMODE) : POINT_DETECT];
 	if (!final && soc_prepare())
 		return -1;
 	/*
 	 * Step 2 wants the PHY's APB clock no faster than clk_dfi while clk_phy2x is 24 MHz: pclk_ddr_root from
-	 * the 24 MHz oscillator, divided by 8, is 3 MHz. The register is restored after the switch to the PLL.
+	 * the 24 MHz oscillator, divided by 8, is 3 MHz. The register is restored after the switch to the PLL,
+	 * and at `fail` if the init ends before that.
 	 */
 	pclk = rd32(CRU_CLKSEL_CON(76));
 	wr_masked(CRU_CLKSEL_CON(76), PCLK_DDR_ROOT_SEL_MASK | PCLK_DDR_ROOT_DIV_MASK, PCLK_DDR_ROOT_SEL_OSC | 7);
@@ -902,7 +919,7 @@ int lp5_init(int final)
 		phy_zq_config(c);
 		ctl_addrmap(c, &geom[ch]);
 		if (ctl_release(c))
-			return -1;
+			goto fail;
 		phy_config(c, &geom[ch]);
 		/*
 		 * 26, here before step 25: sw_init_int = 1 lets software send mode register commands before the
@@ -921,12 +938,13 @@ int lp5_init(int final)
 		if (!geom[ch].present)
 			continue;
 		wr32(c->phy + MDLL_CON0, rd32(c->phy + MDLL_CON0) & ~MDLL_DLL_ON);
-		ddrctl_sw_done(c->ctl, 0);
+		if (window_open(c, "dfi_init_start of the DFI init"))
+			goto fail;
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) | DFI_INIT_START);
 		if (window_close(c, "dfi_init_start of the DFI init") ||
 		    wait_bits(ch, c->ctl + DFISTAT, DFISTAT_DFI_INIT_COMPLETE, DFISTAT_DFI_INIT_COMPLETE,
 			      "dfi_init_complete of the DFI init"))
-			return -1;
+			goto fail;
 	}
 	/* C. 27: dfi_init_start = 0, and dfi_init_complete_en = 1: the controller may go on with the memory init. */
 	for (int ch = 0; ch < 2; ch++) {
@@ -934,11 +952,12 @@ int lp5_init(int final)
 
 		if (!geom[ch].present)
 			continue;
-		ddrctl_sw_done(c->ctl, 0);
+		if (window_open(c, "end of the DFI init"))
+			goto fail;
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) & ~DFI_INIT_START);
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) | DFI_INIT_COMPLETE_EN);
 		if (window_close(c, "end of the DFI init"))
-			return -1;
+			goto fail;
 	}
 	/* 28: the wait before the power-down exit */
 	udelay(MEM_RESET_WAIT_US);
@@ -963,12 +982,12 @@ int lp5_init(int final)
 		 * write (MR1) on and the other writes go out with it at 0. The vendor trainer's trace shows the same.
 		 */
 		if (mode_registers(c, &geom[ch]))
-			return -1;
+			goto fail;
 		/* sw_init_int = 0. The first mode register write cleared it already; written as the vendor trainer does. */
 		wr32(c->ctl + MRCTRL0, rd32(c->ctl + MRCTRL0) & ~MRCTRL0_SW_INIT_INT);
 		/* ZQ command to the memory; 30: wait for normal operating mode; 33: PHY ZQ calibration; 34: PLL */
 		if (zq_calibrate(c) || pll_switch(c, 1))
-			return -1;
+			goto fail;
 	}
 	/*
 	 * 34, the item "PCLK of DDRPHY to high frequency", here after both channels: the whole register back to
@@ -1000,4 +1019,8 @@ int lp5_init(int final)
 			if (geom[ch].present)
 				wr32(chans[ch].ctl + DERATECTL0, rd32(chans[ch].ctl + DERATECTL0) | DERATECTL0_DERATE_ENABLE);
 	return 0;
+fail:
+	/* a failed init leaves the APB clock of the DDR blocks as it found it */
+	wr_masked(CRU_CLKSEL_CON(76), 0xffff, pclk & 0xffff);
+	return -1;
 }

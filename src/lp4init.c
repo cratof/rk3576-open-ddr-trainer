@@ -233,8 +233,8 @@ int lp4_init(int final)
 	uint32_t pclk;
 
 	/*
-	 * The detection pass assumes 16-bit dies; both channels use the point for the die width of channel 0.
-	 * 16-bit dies stay at 528 MHz: no values for them at 2112 MHz.
+	 * The detection pass assumes 16-bit dies and runs at 528 MHz; in the final pass both channels use the
+	 * point for the die width of channel 0, at 2112 MHz unless the build has LP4_FULL_SPEED=0.
 	 */
 	if (!final)
 		pt = &lp4_points[LP4_POINT_16BIT];
@@ -263,7 +263,7 @@ int lp4_init(int final)
 			ctl_perf_config(c);	/* in the vendor trainer's final pass only */
 		phy_zq_config(c);
 		if (lp4_ctl_addrmap(c, &geom[ch]) || ctl_release(c))
-			return -1;
+			goto fail;
 		lp4_phy_config(c, &geom[ch]);
 	}
 	if (final)
@@ -275,12 +275,13 @@ int lp4_init(int final)
 		if (!geom[ch].present)
 			continue;
 		wr32(c->phy + MDLL_CON0, rd32(c->phy + MDLL_CON0) & ~MDLL_DLL_ON);
-		ddrctl_sw_done(c->ctl, 0);
+		if (window_open(c, "dfi_init_start of the DFI init"))
+			goto fail;
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) | DFI_INIT_START);
 		if (window_close(c, "dfi_init_start of the DFI init") ||
 		    wait_bits(ch, c->ctl + DFISTAT, DFISTAT_DFI_INIT_COMPLETE, DFISTAT_DFI_INIT_COMPLETE,
 			      "dfi_init_complete of the DFI init"))
-			return -1;
+			goto fail;
 	}
 	/* C: dfi_init_start = 0 and dfi_init_complete_en = 1: the controller starts its memory init */
 	for (int ch = 0; ch < 2; ch++) {
@@ -288,11 +289,12 @@ int lp4_init(int final)
 
 		if (!geom[ch].present)
 			continue;
-		ddrctl_sw_done(c->ctl, 0);
+		if (window_open(c, "end of the DFI init"))
+			goto fail;
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) & ~DFI_INIT_START);
 		wr32(c->ctl + DFIMISC, rd32(c->ctl + DFIMISC) | DFI_INIT_COMPLETE_EN);
 		if (window_close(c, "end of the DFI init"))
-			return -1;
+			goto fail;
 	}
 	/* D */
 	for (int ch = 0; ch < 2; ch++) {
@@ -307,14 +309,14 @@ int lp4_init(int final)
 		 */
 		if (wait_bits(ch, c->ctl + STAT, STAT_OPERATING_MODE_MASK, STAT_OPERATING_MODE_NORMAL, "normal operating mode") ||
 		    lp4_mode_registers(c, &geom[ch]) || phy_zq_calibrate(c) || pll_switch(c, 0))
-			return -1;
+			goto fail;
 		/* set point 0 from here: the values written above, at the new clock */
 		if (ddrctl_mrw(c->ctl, (1u << geom[ch].ranks) - 1, 13, LP4_MR13_FSP0, 0)) {
 			print("FAIL init ch%d: MR13 write\n", ch);
-			return -1;
+			goto fail;
 		}
 		if (mem_zq_calibrate(c))
-			return -1;
+			goto fail;
 	}
 	wr_masked(CRU_CLKSEL_CON(76), 0xffff, pclk & 0xffff);
 
@@ -331,4 +333,8 @@ int lp4_init(int final)
 			if (geom[ch].present)
 				wr32(chans[ch].ctl + DERATECTL0, rd32(chans[ch].ctl + DERATECTL0) | DERATECTL0_DERATE_ENABLE);
 	return 0;
+fail:
+	/* a failed init leaves the APB clock of the DDR blocks as it found it */
+	wr_masked(CRU_CLKSEL_CON(76), 0xffff, pclk & 0xffff);
+	return -1;
 }

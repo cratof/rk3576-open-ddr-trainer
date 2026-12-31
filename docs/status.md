@@ -30,7 +30,8 @@ The code changed on 2026-12-29, after the logs in `results/` and the numbers in 
 | First 8 GB board | not tested: it was not connected | everything |
 | 8 GB board, second revision | not tested: it was not connected | everything |
 
-Builds for `POINT=528` compile with the current code; none was run.
+Builds for `POINT=528` compile with the current code. One was run, with the code of 2026-12-31, on the 8 GB
+board with the third memory IC: it passes, with 0 wrong words in the address test over 8192 MB.
 
 On 2026-12-31 the long tests were run again with the code that also has LPDDR4X support (`0d22e94`; for
 LPDDR5 it changes no register value), on the ROCK 4D and the 8 GB board with the third memory IC: 100 of 100
@@ -58,7 +59,7 @@ ones in the `timer:` line, in the `init chN: PHY ZQ codes` lines, which did not 
 | Stress under Linux, 8 GB boards | `stress-ng --vm 8 --vm-bytes 80% --verify` for 30 min passes. Current code: the unit with the third memory IC, on the RAM test image. Earlier builds: the same unit and the second revision on the RAM test image, the first board on its installed system |
 | Return to the boot ROM after an exception | on an 8 GB board, with a test build that overwrites x21 to x28 in `trainer_main()` and then executes an undefined instruction: the return code is 228 and x21 to x28 hold the boot ROM's values |
 | One rank per channel on a two-rank board | earlier build: first 8 GB board built with `-DFORCE_RANKS=1`: trains, Linux boots with 3919 MB, `stress-ng` 2 min passes |
-| Operating point 528 MHz | earlier build: `make POINT=528 test` passed on the first 8 GB board |
+| Operating point 528 MHz | earlier build: `make POINT=528 test` passed on the first 8 GB board. Code of 2026-12-31: one run passes on the unit with the third memory IC |
 | The same tests behind both trainers | Current code, ROCK 4D and the 8 GB board with the third memory IC ([../results/comparison/README.md](../results/comparison/README.md)). With either trainer: 100 of 100 cold starts with a 256 MB check pass; `stressapptest` for 1 h and four `memtester` processes for 1 h, each over 80 % of the memory, find no error. tinymembench and STREAM in Linux: copy and fill the same within 0.5 %; one copy variant 1.2 % and 1.6 % faster behind the open trainer. The open trainer returns after 0.62 s and 0.75 s, the vendor trainer after 0.92 s and 1.06 s |
 
 The earlier builds are of two ages. The windows against the vendor trainer, the pattern test and the 30 min
@@ -173,7 +174,8 @@ The code has these paths, and none of them has run on a board:
 - Any operating point other than 528 and 2736 MHz. From 533 to 1599 MHz the build asks for
   `POINT_UNTESTED=1`; from 533 to 1065 MHz the write training is not the one TRM 7.6.5.4 describes for that
   range, but the one for 1066 MHz and above.
-- The 528 MHz point with the current code (see the end of [Works](#works)).
+- The 528 MHz point beyond single passing runs: no pattern test and no Linux at that point (see the end of
+  [Works](#works)).
 - Most failure paths of the current code. In the runs listed above the boards did not fail in the init, the
   detection or the training, so the FAIL lines of those steps and the handling of timeouts were tried only
   on a PC, with stand-ins for the hardware. The exception path is the one that was provoked on a board.

@@ -194,8 +194,7 @@ static int rd_train(uint32_t phy, unsigned ranks)
 /*
  * Close the programming window of a channel's controller (SWCTL.sw_done = 1, TRM 7.6.1) and wait for the
  * acknowledge, as window_close() in lp5init.c does: without it the writes of the window do not count.
- * Returns 0, or -1 with a FAIL line that names the channel and the step. As there, the result of the opening,
- * ddrctl_sw_done(ctl, 0), is not looked at.
+ * Returns 0, or -1 with a FAIL line that names the channel and the step.
  */
 static int window_close(int ch, uint32_t ctl, const char *step)
 {
@@ -206,12 +205,34 @@ static int window_close(int ch, uint32_t ctl, const char *step)
 }
 
 /*
+ * Open the programming window (SWCTL.sw_done = 0) and wait for the acknowledge to go low, as window_open() in
+ * lp5init.c does. Without the check, a window that did not open would look closed at once in window_close():
+ * the acknowledge is still high. Returns 0, or -1 with a FAIL line.
+ */
+static int window_open(int ch, uint32_t ctl, const char *step)
+{
+	if (!ddrctl_sw_done(ctl, 0))
+		return 0;
+	print("FAIL ch%d: %s: the controller does not acknowledge sw_done = 0\n", ch, step);
+	return -1;
+}
+
+/* the largest value of DFITMG0.dfi_t_rddata_en */
+#define DFI_T_RDDATA_EN_MAX	(DFITMG0_DFI_T_RDDATA_EN_MASK >> DFITMG0_DFI_T_RDDATA_EN_SHIFT)
+
+/*
  * Set the controller's DFITMG0.dfi_t_rddata_en. It is quasi-dynamic, group 1 or 4 (ddrctl.h): the programming
- * window alone is used, there is no traffic during training. Returns 0, or -1 with a FAIL line.
+ * window alone is used, there is no traffic during training. Returns 0, or -1 with a FAIL line: the
+ * controller does not acknowledge the window, or the value does not fit the field.
  */
 int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
 {
-	ddrctl_sw_done(ctl, 0);
+	if (value > DFI_T_RDDATA_EN_MAX) {
+		print("FAIL ch%d: dfi_t_rddata_en %u does not fit its field\n", ch, value);
+		return -1;
+	}
+	if (window_open(ch, ctl, "dfi_t_rddata_en"))
+		return -1;
 	wr32(ctl + DFITMG0, (rd32(ctl + DFITMG0) & ~DFITMG0_DFI_T_RDDATA_EN_MASK) |
 	     value << DFITMG0_DFI_T_RDDATA_EN_SHIFT);
 	return window_close(ch, ctl, "dfi_t_rddata_en");
@@ -239,7 +260,9 @@ int set_dfi_rddata_en(int ch, uint32_t ctl, unsigned value)
  * one run; if there are others outside the run, a WARNING line gives all of them.
  *
  * The read latency (GNR_CON0.ctrl_rdlat_rank0) plus phy_t_rddata_en must be even (TRM field text of
- * phy_t_rddata_en): the sweep starts at 1 or 2 accordingly and steps by 2.
+ * phy_t_rddata_en): the sweep starts at 1 or 2 accordingly and steps by 2. It ends before a value whose
+ * dfi_t_rddata_en would not fit the controller's field (at 2736 MHz: read latency plus value 32 or more; the
+ * boards tested keep 22 or 24), so that the value kept can be written.
  *
  * The test of one value: up to 799 MHz a read of MR12, which the init wrote, with the controller's
  * DFITMG0.dfi_t_rddata_en set to match (DFI_RDDATA_EN()). Above 799 MHz a read training of rank 0.
@@ -256,6 +279,8 @@ static int rd_sweep(int ch, uint32_t ctl, uint32_t phy)
 	for (unsigned i = first; i <= SWEEP_MAX; i += 2) {
 		int ok;
 
+		if (DFI_RDDATA_EN(rdlat, i) > DFI_T_RDDATA_EN_MAX)
+			break;
 		wr32(phy + SCHD_TIME_CON0, (rd32(phy + SCHD_TIME_CON0) & ~SCHD_TIME_CON0_PHY_T_RDDATA_EN_MASK) |
 		     i << SCHD_TIME_CON0_PHY_T_RDDATA_EN_SHIFT);
 		if (PT_FREQ > FREQ_MRR_SWEEP_MAX) {
@@ -420,6 +445,11 @@ static int wr_train_low(int ch, uint32_t phy)
 	unit = rd32(phy + MDLL_CON1) & MDLL_CON1_CTRL_LOCK_VALUE_MASK;
 	if (!(rd32(phy + MDLL_CON0) & MDLL_CON0_CTRL_HALF))
 		unit /= 2;
+	if (!unit) {
+		print("FAIL wr ch%d: the DLL lock value gives no unit for the write delays (MDLL_CON1 %08x)\n", ch,
+		      rd32(phy + MDLL_CON1));
+		return -1;
+	}
 	for (int i = 0; i < 9; i++)				/* DQ0..7 and DM */
 		v[i] = rd32(phy + WR_DESKEWC_CS0_CON(i));
 	v[9] = rd32(phy + WR_DESKEWC_CS0_LINE9);
@@ -505,18 +535,19 @@ void train_exit(uint32_t ctl, uint32_t phy)
 /*
  * Add the offsets of a PRBS run to the two codes of a delay word. v has a code in [9:0] for byte 0 and in
  * [25:16] for byte 1; status (PRBS_CON2 or PRBS_CON3) has the offsets in the same places: an amount of 9 bits,
- * and bit 9 set means subtract. Each sum is cut to 10 bits without a check of the range. (The read strobe
- * codes, which get the read offsets, are 9 bits wide.)
+ * and bit 9 set means subtract. mask is the width of a code: DESKEW_CODE_MASK for the codes of the lines,
+ * RD_DQS_CODE_MASK for the read strobe codes, which are 9 bits wide. Each sum is cut to that width without a
+ * check of the range.
  */
-static uint32_t add_off(uint32_t v, uint32_t status)
+static uint32_t add_off(uint32_t v, uint32_t status, uint32_t mask)
 {
 	uint32_t out = 0;
 
 	for (int b = 0; b < 2; b++) {
-		uint32_t x = v >> 16 * b & DESKEW_CODE_MASK, o = status >> 16 * b & PRBS_OFFSET_MASK;
+		uint32_t x = v >> 16 * b & mask, o = status >> 16 * b & PRBS_OFFSET_MASK;
 
 		x = o & PRBS_OFFSET_NEGATIVE ? x - (o & PRBS_OFFSET_AMOUNT_MASK) : x + (o & PRBS_OFFSET_AMOUNT_MASK);
-		out |= (x & DESKEW_CODE_MASK) << 16 * b;
+		out |= (x & mask) << 16 * b;
 	}
 	return out;
 }
@@ -674,7 +705,7 @@ static int prbs_run(int ch, uint32_t ctl, uint32_t phy, enum prbs_mode mode, uin
 				uint32_t e = r ? SW_RD_DESKEW_CENTER_CS1_CON_DM : SW_RD_DESKEW_CENTER_CS0_CON_DM;
 				uint32_t f = r ? SW_RD_DESKEW_LEFT_CS1_CON_DM : SW_RD_DESKEW_LEFT_CS0_CON_DM;
 
-				wr32(phy + d + 4, add_off(rd32(phy + dqs_c[r]), st[0][r]));
+				wr32(phy + d + 4, add_off(rd32(phy + dqs_c[r]), st[0][r], RD_DQS_CODE_MASK));
 				wr32(phy + d, rd32(phy + dqs_l[r]));
 				wr32(phy + e, rd32(phy + (r ? RD_DESKEW_CENTER_CS1_CON_DM : RD_DESKEW_CENTER_CS0_CON_DM)));
 				wr32(phy + f, rd32(phy + (r ? RD_DESKEW_LEFT_CS1_CON_DM : RD_DESKEW_LEFT_CS0_CON_DM)));
@@ -701,7 +732,7 @@ static int prbs_run(int ch, uint32_t ctl, uint32_t phy, enum prbs_mode mode, uin
 						       (r ? WR_DESKEWL_CS1_LINE9 : WR_DESKEWL_CS0_LINE9);
 
 					wr32(phy + (r ? SW_WR_DESKEWC_CS1_CON(0) : SW_WR_DESKEWC_CS0_CON(0)) + 4 * j,
-					     add_off(rd32(phy + c), st[1][r]));
+					     add_off(rd32(phy + c), st[1][r], DESKEW_CODE_MASK));
 					wr32(phy + sw_wr_left(r, j), rd32(phy + lft));
 				}
 			}
@@ -854,7 +885,9 @@ static int tx_vref_write(int ch, uint32_t ctl, unsigned op14, unsigned op15)
  *      line;
  * then read and write training of each rank with all of it, and PRBS fine tuning.
  * best[], bp[] and bn[] hold, per line (searches 4 and 5) or per byte (6), the widest window so far and the
- * two settings that gave it. The fields of the TESTILP5 registers used in 4 to 6 are not in the TRM: ddrphy.h.
+ * two settings that gave it. A setting whose read training fails is left out: the PHY's window registers
+ * say nothing then. The settings of 4 and 6 work without a resync (measured: the window follows the setting
+ * at the first training after it), and the vendor trainer makes none there; 5 has one. The fields of the TESTILP5 registers used in 4 to 6 are not in the TRM: ddrphy.h.
  *
  * Returns 0, or -1 with a FAIL line if a search finds nothing, the last training fails or the controller does
  * not send a mode register write.
@@ -864,8 +897,9 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 	uint16_t w[2][2];
 	unsigned cur, first = 0, last = 0, fails = 0, rx, dqs, lo, hi, tx[2] = { 0, 0 };
 	struct { uint16_t v, w[2][2]; } e[2 * TX_VREF_SPAN / TX_VREF_STEP + 1];
-	int n = 0, seen = 0;
-	uint8_t best[RX_LINES], bp[RX_LINES], bn[RX_LINES];
+	int n = 0, seen = 0, rows = 0;
+	uint16_t best[RX_LINES];	/* a width is a difference of two 10-bit codes */
+	uint8_t bp[RX_LINES], bn[RX_LINES];
 
 	/* 1. all codes upwards; after a passing code the third failure in a row ends the search */
 	cur = rd32(phy + ZQ_CON9) & ZQ_CON9_ZQ_DS0_VREF_MASK;
@@ -906,7 +940,13 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 	}
 	rx_dqs_vref_set(phy, cur);
 	rd_retrain(ctl, phy, 1); rd_retrain(ctl, phy, 2);
-	dqs = vref_code((lo + hi) / 2);
+	if (lo > hi) {
+		/* read training failed at the code in use, in both directions: there is no range, the code stays */
+		print("tune ch%d: WARNING read training fails at the strobe receiver reference in use, which is kept\n", ch);
+		dqs = cur;
+	} else {
+		dqs = vref_code((lo + hi) / 2);
+	}
 
 	/* 3. 10 % of VDDQ up and down from the value of the point, in steps of 1 %, from the top */
 	cur = MR14_TO_VREF(PT_MR14);
@@ -929,19 +969,31 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 		print("FAIL tune ch%d: write eye too small, %d tx vref values pass\n", ch, n);
 		return -1;
 	}
-	/* per rank: the first 7 passing values in a row with the largest sum of eye widths; the middle one of them */
+	/*
+	 * Per rank: the first 7 passing values in a row with the largest sum of eye widths; the middle one of them.
+	 * e[] holds the passing values only, from the top: seven of its entries are in a row when the first and
+	 * the last are six steps apart.
+	 */
 	for (int r = 0; r < 2; r++) {
 		unsigned bsum = 0;
 
 		for (int i = 0; i + TX_VREF_WINDOW <= n; i++) {
 			unsigned sum = 0;
 
+			if (e[i].v - e[i + TX_VREF_WINDOW - 1].v != (TX_VREF_WINDOW - 1) * TX_VREF_STEP)
+				continue;
+			rows++;
 			for (int k = 0; k < TX_VREF_WINDOW; k++)
 				sum += e[i + k].w[r][0] + e[i + k].w[r][1];
 			if (sum > bsum) {
 				bsum = sum; tx[r] = e[i + TX_VREF_WINDOW / 2].v;
 			}
 		}
+	}
+	if (!rows) {
+		print("FAIL tune ch%d: write eye too small, of %d passing tx vref values no %d are in a row\n", ch, n,
+		      TX_VREF_WINDOW);
+		return -1;
 	}
 	print("CH%d RX Vref:%u.%u%%, RX DQS Vref:%u.%u%%, TX Vref:%u.%u%%,%u.%u%%\n", ch, phy_vref_tab[rx] / 10,
 	      phy_vref_tab[rx] % 10, phy_vref_tab[dqs] / 10, phy_vref_tab[dqs] % 10, tx[0] / 10, tx[0] % 10, tx[1] / 10, tx[1] % 10);
@@ -955,7 +1007,8 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 	 * controller wrote the memory's mode registers from these copies in its init.)
 	 */
 	if (mem_lp4) {
-		ddrctl_sw_done(ctl, 0);
+		if (window_open(ch, ctl, "MR14 in INITMR3"))
+			return -1;
 		wr32(ctl + INITMR3, (rd32(ctl + INITMR3) & ~INITMR3_MR14_MASK) | VREF_TO_MR14(tx[0]));
 		if (window_close(ch, ctl, "MR14 in INITMR3"))
 			return -1;
@@ -971,7 +1024,8 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 			for (int i = 0; i < RX_LINES; i++)
 				wr32(phy + TESTILP5_DQ(i), (rd32(phy + TESTILP5_DQ(i)) & ~TESTILP5_DQ_OFFSET_MASK) |
 				     p << TESTILP5_DQ_OFFSET_P_SHIFT | q << TESTILP5_DQ_OFFSET_N_SHIFT);
-			rd_retrain(ctl, phy, 1);
+			if (rd_retrain(ctl, phy, 1))
+				continue;
 			for (int i = 0; i < RX_LINES; i++) {
 				unsigned x = rd_width(phy, i);
 
@@ -999,7 +1053,8 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 			wr32(phy + TESTILP5_DQ(i), (rd32(phy + TESTILP5_DQ(i)) & ~TESTILP5_DQ_DUTY_MASK) | TESTILP5_DQ_DUTY_EN |
 			     a << TESTILP5_DQ_DUTY_P_SHIFT | b << TESTILP5_DQ_DUTY_N_SHIFT);
 		resync(phy);
-		rd_retrain(ctl, phy, 1);
+		if (rd_retrain(ctl, phy, 1))
+			continue;
 		for (int i = 0; i < RX_LINES; i++) {
 			unsigned x = rd_width(phy, i);
 
@@ -1029,7 +1084,8 @@ static int tune_channel(int ch, uint32_t ctl, uint32_t phy)
 			for (int b = 0; b < 2; b++)
 				wr32(phy + TESTILP5_DQS(b), (rd32(phy + TESTILP5_DQS(b)) & ~TESTILP5_DQS_OFFSET_MASK) |
 				     p << TESTILP5_DQS_OFFSET_P_SHIFT | q << TESTILP5_DQS_OFFSET_N_SHIFT);
-			rd_retrain(ctl, phy, 1);
+			if (rd_retrain(ctl, phy, 1))
+				continue;
 			for (int b = 0; b < 2; b++) {
 				unsigned mn = rd_width(phy, 16 + b);
 
@@ -1280,9 +1336,13 @@ int lp5_detect(void)
 		g->mr8[0] = v;
 		for (int i = 0; i < 3 && two; i++) {
 			static const uint8_t reg[3] = { 12, 5, 14 };
-			int64_t a = mrr(ctl, 1, reg[i]), b = mrr(ctl, 2, reg[i]);
+			int64_t b;
 
-			if (a < 0 || b < 0 || ((a ^ b) & 0xff))
+			/* rank 0 has answered above: a read of it that times out is a failure, not a missing rank */
+			if ((v = detect_mrr(ch, ctl, 0, reg[i])) < 0)
+				return -1;
+			b = mrr(ctl, 2, reg[i]);
+			if (b < 0 || ((v ^ b) & 0xff))
 				two = 0;
 		}
 #ifdef FORCE_RANKS		/* test aid: FORCE_RANKS=1 uses only rank 0 of two fitted ranks */
@@ -1344,8 +1404,11 @@ int lp5_detect(void)
 		      g->mr8[0], g->mr8[1], g->row[0], g->row[1], g->dbw ? "16-bit" : "8-bit (byte mode)",
 		      g->row_3_4 ? ", 3/4 density" : "", (rank_bytes(g, 0) + rank_bytes(g, 1)) >> 20);
 	}
-	if (geom[1].present && geom[1].dbw != geom[0].dbw)
-		print("detect: WARNING channels differ in die width; latencies follow channel 0 (untested)\n");
+	/* one operating point serves both channels, and it is made for one die width */
+	if (geom[1].present && geom[1].dbw != geom[0].dbw) {
+		print("FAIL detect: the channels differ in die width, which is not supported\n");
+		return -1;
+	}
 	return 0;
 }
 
@@ -1397,7 +1460,8 @@ static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
 	xsr = ((ab + 7) * ck + ck / 2 + 999) / 1000;
 	if (xsr < 2)
 		xsr = 2;
-	ddrctl_sw_done(ctl, 0);
+	if (window_open(ch, ctl, "refresh timing"))
+		return -1;
 	wr32(ctl + RFSHSET1TMG1, (rd32(ctl + RFSHSET1TMG1) & ~RFSHSET1TMG1_T_RFC_MIN_MASK) | rfc);
 	wr32(ctl + DRAMSET1TMG14, (rd32(ctl + DRAMSET1TMG14) & ~DRAMSET1TMG14_T_XSR_MASK) | xsr);
 	wr32(ctl + RFSHSET1TMG2, (rd32(ctl + RFSHSET1TMG2) & ~RFSHSET1TMG2_T_PBR2PBR_MASK) |
@@ -1494,7 +1558,9 @@ static int handover(void)
 	int nch = 1 + g1->present;
 
 	w = type << RESUME_TYPE_SHIFT;
-	if (!g1->present || g1->ddrconfig != c || g1->row[0] != g0->row[0] || g1->row[1] != g0->row[1])
+	/* interleaved only when both channels have the same layout and every rank the same size */
+	if (!g1->present || g1->ddrconfig != c || g1->row[0] != g0->row[0] || g1->row[1] != g0->row[1] ||
+	    g1->row_3_4 != g0->row_3_4 || rank_bytes(g1, 0) != rank_bytes(g0, 0) || rank_bytes(g1, 1) != rank_bytes(g0, 1))
 		stride = 0;
 	mask = c == 0 ? 0x0ffffc00 : c > 4 && c != 8 ? 0x1ffff000 : 0x0ffff800;
 	/* map[0] goes to SYS_SGRF_DDR_MAP_MODE, map[1] to map[6] are the six map words */
@@ -1586,6 +1652,9 @@ static int addr_test(uint64_t base, uint64_t size, uint64_t step)
 }
 
 #ifdef MEMTEST_FULL
+#if MEMTEST_FULL < 1
+#error "MEMTEST_FULL is the number of passes of the pattern test: at least 1"
+#endif
 #ifdef RETENTION
 #define RETENTION_BASE		(DRAM_BASE + 0x10000000ul)	/* the second 256 MB of the memory */
 #define RETENTION_SIZE		0x10000000ul
@@ -1593,11 +1662,17 @@ static int addr_test(uint64_t base, uint64_t size, uint64_t step)
 /*
  * Retention check: write 256 MB, verify at once, leave the memory alone for RETENTION seconds, verify again.
  * Data that fades during the wait shows in the second count only. Prints the address of every fourth of the
- * first 400 wrong words of a round. Returns the sum of both counts.
+ * first 400 wrong words of a round. Returns the sum of both counts. first is the size of the memory that
+ * starts at DRAM_BASE: with less than the test uses, it returns 1 after a FAIL line and writes nothing.
  */
-static int retention_test(void)
+static int retention_test(uint64_t first)
 {
 	int bad = 0;
+
+	if (first < RETENTION_BASE - DRAM_BASE + RETENTION_SIZE) {
+		print("FAIL retention: the check uses the second 256 MB of the memory, and there are %lu MB\n", first >> 20);
+		return 1;
+	}
 
 	for (uint64_t a = RETENTION_BASE; a < RETENTION_BASE + RETENTION_SIZE; a += 8)
 		*(volatile uint64_t *)a = a ^ a << 29 ^ TEST_PATTERN;
@@ -1695,8 +1770,10 @@ int train_and_test(void)
 		t = rd_sweep(ch, ctl[ch], phy[ch]);
 		if (t == SWEEP_NO_PASS)
 			print("FAIL read ch%d: no read delay works\n", ch);
-		if (t < 0)
+		if (t < 0) {
+			train_exit(ctl[ch], phy[ch]);
 			return -1;
+		}
 		if (PT_FREQ > FREQ_MRR_SWEEP_MAX && rd_train(phy[ch], ALL_RANKS)) {
 			print("FAIL read ch%d: read training, fail status %x %x\n", ch,
 			      rd32(phy[ch] + CAL_FAIL_STAT0) & CAL_FAIL_STAT0_DQ_MASK, rd32(phy[ch] + CAL_FAIL_STAT1) & CAL_FAIL_STAT1_DM_MASK);
@@ -1828,11 +1905,11 @@ int train_and_test(void)
 	}
 #ifdef MEMTEST_FULL
 	if (!err) {
-#ifdef RETENTION
-		int bad = retention_test();
-#else
 		/* the same pieces as the address test above */
 		int il = geom[1].present && (rd32(SYS_SGRF_DDR_MAP(0)) >> SGRF_MAP_STRIDE_SHIFT & SGRF_MAP_STRIDE_MASK);
+#ifdef RETENTION
+		int bad = retention_test(il ? total_bytes() : rank_bytes(&geom[0], 0) + rank_bytes(&geom[0], 1));
+#else
 		uint64_t mb = 0;
 		int bad = 0;
 

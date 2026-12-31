@@ -38,6 +38,7 @@ extern const struct chan chans[2];
 
 int wait_bits(int ch, uint32_t addr, uint32_t mask, uint32_t want, const char *what);
 int window_close(const struct chan *c, const char *step);
+int window_open(const struct chan *c, const char *step);
 int soc_prepare(void);
 void pll_bypass(const struct chan *c);
 void chan_reset(const struct chan *c);
