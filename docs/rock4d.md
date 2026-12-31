@@ -6,14 +6,17 @@ the first board with one rank. This note records what it needed and what was mea
 
 ## Summary
 
-- **With the current code the board passed every test made on it.** On 2026-12-29, with the current code: 100 of
-  100 cold runs pass, the retention check finds 0 wrong words in 4 of 4 runs, a full pattern test over 4 GB
-  passes, and Linux started from RAM passes 2 min of `stress-ng`.
+- **Since the fixes of 2026-12-29 the board passed every test made on it.** On 2026-12-29: 100 of 100 cold
+  runs pass, the retention check finds 0 wrong words in 4 of 4 runs, a full pattern test over 4 GB passes,
+  and Linux started from RAM passes 2 min of `stress-ng`, and one hour each of stressapptest and
+  memtester ([../results/comparison/README.md](../results/comparison/README.md)). On 2026-12-31, with the
+  code that also serves LPDDR4X, the 100 cold starts, the pattern test (two passes) and the two one-hour
+  stress tests passed again.
 - **Seven changes came out of the work on this board** (table below). They were found by comparing the
   register writes of both trainers on this board and by reading the TRM's training sequence again.
 - **The data loss that was seen without periodic write training is not explained, and it is not tied to that
   step alone.** With the code as it was before 2026-12-29 (build ID `fc704a6`) the memory lost data within 30 s
-  whenever periodic write training was left out. With the current code the 30 s retention check found no loss
+  whenever periodic write training was left out. With the code of 2026-12-29 the 30 s retention check found no loss
   without it either (5 of 5 runs). Periodic write training stays on: the TRM lists it and the vendor trainer
   enables it.
 
@@ -36,7 +39,7 @@ Which of these the board needs was not tested one by one, beyond the measurement
 
 ## The data loss: measurements of 2026-12-29
 
-**Result: with the current code the retention check found 0 wrong words with periodic write training (4 of 4
+**Result: with the code of 2026-12-29 the retention check found 0 wrong words with periodic write training (4 of 4
 runs) and without it (5 of 5 runs). Why older code loses data without it is not known.**
 
 The test is the retention check: write a pattern to 256 MB, verify, leave the memory alone for 30 s, verify
@@ -46,14 +49,14 @@ wrong words.
 
 | Code | Periodic write training | Runs | Bad runs |
 |---|---|---|---|
-| current | on | 4 | 0 |
-| current | left out | 5 | 0 |
-| current, but without the toggle in `set_refresh()` and with a fixed pause of 1 ms before every PRBS repeat | left out | 2 | 0 |
-| current, but with failed PRBS runs repeated as in `fc704a6`: at once, up to three runs | left out | 3 | 2 |
+| code of 2026-12-29 | on | 4 | 0 |
+| code of 2026-12-29 | left out | 5 | 0 |
+| code of 2026-12-29, but without the toggle in `set_refresh()` and with a fixed pause of 1 ms before every PRBS repeat | left out | 2 | 0 |
+| code of 2026-12-29, but with failed PRBS runs repeated as in `fc704a6`: at once, up to three runs | left out | 3 | 2 |
 | `fc704a6` with one group of the later changes: only entry, fault handling and timer, only init, or only training | left out | 1 each | all 3 |
 | `fc704a6` | left out | 6: 2 as it is, 2 with `dvfs_wrtrn_en` kept, 2 with `dvfs_wr_train_en` added as well | 6, with 847 to 1743 wrong words |
 
-The later changes are those between `fc704a6` and the current code. The training group holds, among others,
+The later changes are those between `fc704a6` and the code of 2026-12-29. The training group holds, among others,
 the toggle in `set_refresh()`, `dvfs_wr_train_en` and the handling of timeouts. The change of the PRBS repeats
 (a pause before a repeat and up to 8 runs, [testing.md](testing.md)) came last and is in none of the
 three groups.
@@ -61,7 +64,7 @@ three groups.
 What follows:
 
 - The toggle of `refresh_update_level` in `set_refresh()` does not explain the loss: the training group with
-  it still lost data, and the current code without it does not.
+  it still lost data, and the code of 2026-12-29 without it does not.
 - The loss is not strictly tied to periodic write training: the same three writes are left out in every row
   but the first.
 - It reacts to changes that have no obvious relation to refresh or to write training, and no single group
@@ -117,7 +120,9 @@ Linux was started from RAM only: the SWD adapter of the bench sits in the microS
 as [testing.md](testing.md) describes for `make linux-memtest`, from the second stage of a falcon-mode
 installer loader built for the ROCK 4D (U-Boot SPL, TF-A, kernel and the ROCK 4D device tree in one FIT) with
 its initrd replaced by the memory-test system (`tools/fit.py replace`). It boots with 3919 MB and passes
-2 min of `stress-ng`, also with the current code. Longer runs have not been made on this board.
+2 min of `stress-ng`. Longer runs were made with the Linux image of the comparison
+([../results/comparison/README.md](../results/comparison/README.md)): one hour of stressapptest and one
+hour of memtester, on 2026-12-29 and again on 2026-12-31, without an error.
 
 A U-Boot second stage (SPL and U-Boot proper, as `make ufs-boot` uses on the 8 GB board) was tried once, with
 the trainer as it was before the changes of the table: the trainer returned, and U-Boot SPL printed nothing.

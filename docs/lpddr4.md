@@ -1,7 +1,8 @@
-# LPDDR4X: work in progress
+# LPDDR4X
 
-LPDDR4X support is newer and less complete than LPDDR5 support. LPDDR5 is not affected by it: the LPDDR5
-path runs first and unchanged, and LPDDR4X is tried only when no LPDDR5 memory answers.
+LPDDR4X support is newer and less complete than LPDDR5 support: one frequency, and tested on boards with two
+ranks per channel only ("What is missing" below). LPDDR5 is not affected by it: the LPDDR5 path runs first
+and unchanged, and LPDDR4X is tried only when no LPDDR5 memory answers.
 
 ## What works
 
@@ -73,7 +74,8 @@ same board, except for:
   of rank 0, which are those of rank 0 on a two-rank board. The vendor trainer may choose another
   termination for a single rank, as it does for LPDDR5. The test on rank 0 of a two-rank board shows that
   the map and the decoding are right; it does not show the signals of a board without a second rank.
-- **Other geometries.** Two ranks with different row bits and ranks of different die width are refused.
+- **Other geometries.** Two ranks with different row bits, ranks of different die width and channels of
+  different die width are refused with a FAIL line.
 - **Other boards.** Drive strength, termination and reference voltages are the values the vendor trainer
   ddr-v1.15 uses on the three boards above (the same on all three; read from its registers on each).
 - **LPDDR4 with 1.1 V signalling** (not LPDDR4X): no board, nothing done.

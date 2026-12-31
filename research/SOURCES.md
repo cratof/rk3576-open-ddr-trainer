@@ -13,6 +13,14 @@ console output was read (`memory.md` uses it). The notes of that time are `prior
 the register writes it makes on hardware. The notes from that are `blob-sequence.md` and `blob/`, the recorded
 writes are in `traces/`. The trainer in `src/` follows what was learned there.
 
+**From 2026-12-30 on, LPDDR4X.** The LPDDR4X support was made from recordings on LPDDR4X boards: the register
+writes of Rockchip's trainer on one board and the register values it leaves on two more (`traces/`), next to
+the notes of the two phases above. No LPDDR4 or LPDDR4X datasheet was read, and JEDEC JESD209-4 itself was
+not read. The latency table and the timing parameters in `tools/lp4model.py` carry their JEDEC names and
+were written down from knowledge of the standard, not from a document. What confirms them is that the model
+reproduces the values Rockchip's trainer wrote, at four frequencies and for both die widths
+(`python3 tools/lp4model.py check`). The note of that time is `lpddr4/first-look.md`.
+
 Not in this repository: Rockchip's binary, its disassembly, the TRM and the datasheets. `tools/trm.py` and
 `tools/annot.py` read the text of both TRM parts, made with `pdftotext -layout`, from
 `ref/trm/rockchip-rk3576-trm-part1-v1.2.txt` and `ref/trm/rockchip-rk3576-trm-part2-v1.2.txt` (`ref/` is

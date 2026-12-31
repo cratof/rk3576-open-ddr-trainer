@@ -1,15 +1,15 @@
 # Results
 
-Console logs and window captures of the four tested boards, and the comparisons made from them. Files named
+Console logs and window captures of the four LPDDR5 boards, and the comparisons made from them. Files named
 `blob-*` are from the vendor trainer, Rockchip's `ddr-v1.15-b56024d209`; files named `open-*` are from this
 trainer. Everything was measured at 2736 MHz (5472 Mbit/s) at room temperature. The LPDDR4X boards have no
 files here; their runs are in "Runs of 2026-12-31 on five boards", as counts.
 
 **The files in this folder are from builds before the fixes of 2026-12-29.** The current code prints some
 lines differently and repeats failed PRBS runs in another way: see "What the logs do not show" under the list
-of logs. What was run with the current code is in "Runs of 2026-12-29 with the current code", as counts
-without files. The runs after LPDDR4X support was added are in "Runs of 2026-12-31 on five boards", also as
-counts.
+of logs. What was run after those fixes is in "Runs of 2026-12-29", as counts without files. The runs after
+LPDDR4X support was added are in "Runs of 2026-12-31 on five boards", and those after the checks from two
+code reviews in "Runs of 2026-12-31 with the review checks", also as counts.
 
 | Folder | Board | Holds |
 |---|---|---|
@@ -17,7 +17,7 @@ counts.
 | `8gb-board/` | 8 GB board, SK hynix H9JCNNNFA5MLYR-N6E | three logs; `margins-20261226/`: five captures of the vendor trainer and nine of ours; `margins-20261228/`: four of ours |
 | `8gb-board-rev2/` | second revision of the 8 GB board, Rayson RS2G32LO5D4FDB-31BT | two logs; `margins/`: four captures of ours |
 | `8gb-board-scy/` | 8 GB board with a third memory IC, SCY SL5D64G32C4A | two logs; `margins/`: four captures of ours |
-| `comparison/` | ROCK 4D and the 8 GB board with the third memory IC | both trainers under the same tests, with the current code: cold starts, speed in Linux, one-hour stress tests. Its own [README](comparison/README.md) |
+| `comparison/` | ROCK 4D and the 8 GB board with the third memory IC | both trainers under the same tests, with the code of 2026-12-29: cold starts, speed in Linux, one-hour stress tests. Its own [README](comparison/README.md) |
 
 ## Console logs
 
@@ -51,13 +51,14 @@ the same build as on the ROCK 4D.
 ### What the logs do not show
 
 Every log and every window capture of the open trainer listed above was made before the fixes of 2026-12-29.
-The console of the current code differs from them in three kinds of lines:
+The console of the current code differs from them in four kinds of lines:
 
 | Line | In these logs | Current code |
 |---|---|---|
 | Timer check | `timer: ok, 1 ms = 24017 ticks` | `timer: ok, the counter counts (changed at read 3)` |
 | ZQ calibration of the PHY | no line | `init ch0: PHY ZQ codes: pull-up 1, pull-down 6, zq_mon 0 (ZQ_CON1 00140071)`, one line per channel in each init pass |
 | PRBS fine tuning | `prbs ch0 wr rank0: offset +0 +0, eye 36+37 36+36` | the same with the number of runs at the end: `prbs ch0 wr rank0: offset +0 +0, eye 33+33 33+33, 2 runs` |
+| Read-delay sweep at 2736 MHz | `read ch0: rdlat 15, pass 5..17, ttot 7` | `read ch0: rdlat 15, pass 5..15, ttot 7`: the value 17 is no longer tried, because it does not fit the controller's field |
 
 [../docs/testing.md](../docs/testing.md) explains the lines of the current code.
 
@@ -85,7 +86,7 @@ measurements with periodic write training left out are in [../docs/rock4d.md](..
 trainer has no such check, so the same check was also run behind it as a second loader stage
 (`tools/rock4d/ret472/`, built by `make ret472`): 0 wrong words.
 
-## Runs of 2026-12-29 with the current code
+## Runs of 2026-12-29
 
 Counts only: no log or capture of these runs is in this folder. The code is the payload source with the
 fixes of 2026-12-29, default build, 2736 MHz. Two boards were connected that day.
@@ -151,6 +152,30 @@ temperature, loaded over USB into RAM. One LPDDR4X board is not named: it is "th
 
 Not covered: other temperatures, more than one unit of a board, runs of days, other frequencies, and an
 LPDDR4X board that really has one rank per channel.
+
+## Runs of 2026-12-31 with the review checks
+
+Counts only. The code is the source of commit `bd10b39`, built before it was committed: the checks that two
+code reviews asked for
+([../docs/status.md](../docs/status.md#which-code-was-tested-on-which-board)). Three boards were run: the
+Radxa ROCK 4D, the 8 GB board with the third memory IC and the ArmSoM Sige5.
+
+| | Radxa ROCK 4D | 8 GB board, third memory IC | ArmSoM Sige5 |
+|---|---|---|---|
+| One run with a register dump, against the dump before the checks | passes; differs only in training results and status values | the same | the same |
+| Cold starts with a memory check | 20 of 20 pass | 20 of 20 pass | 20 of 20 pass |
+
+On the 8 GB board also, each one run:
+
+| Test | Result |
+|---|---|
+| Build for 528 MHz | passes; address test over 8192 MB, 0 wrong words |
+| Test build with a failure injected into the init | returns code 6; the APB clock divider is back at its value |
+| Test build with a failure injected into the read-delay sweep | returns code 7; refresh and automatic ZQ calibration are on again |
+
+With the checks of the first review alone, before those of the second were added: the retention check with
+a wait of 5 s on the ROCK 4D, 0 wrong words in both verifies; `make memtest PASSES=1 EXTRA=-DFORCE_RANKS=1`
+on the Sige5, one rank per channel, 4096 MB, 0 wrong words.
 
 ## Margins
 

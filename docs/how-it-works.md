@@ -12,6 +12,9 @@ from the vendor trainer's behaviour where the TRM says nothing or the code does 
   for the step is usually not known, and the text says so.
 - **Frequencies** are WCK frequencies: "2736 MHz" is 5472 Mbit/s. The command clock CK is WCK/2 up to
   1600 MHz and WCK/4 above.
+- **LPDDR4X.** This document follows the LPDDR5 path, which runs first. If no LPDDR5 memory answers, the
+  init and the detection run again for LPDDR4X (`lp4_init()` in `src/lp4init.c`); training, tuning, hand-over
+  and tests are the same functions for both memory types. [lpddr4.md](lpddr4.md) lists what differs.
 
 What is not done and what is untested: [status.md](status.md).
 
