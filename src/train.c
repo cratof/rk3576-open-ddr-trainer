@@ -1470,11 +1470,13 @@ static int set_refresh(int ch, uint32_t ctl, const struct lp5_geom *g)
  * Address decoding. Two channels with the same address-map layout (ddr_config, set by lp5_init()) and the same
  * rows are interleaved ("stride"): all memory then appears from DRAM_BASE. Otherwise channel 0 starts at
  * DRAM_BASE and channel 1 at DRAM_CH1_BASE, which is the map lp5_init() sets first; that case is untested.
- * lp5_init() produces the layouts 2 and 6 only, and only these two are implemented and tested. The mask, the
- * shift and the cases for other numbers are never reached; they are not a complete copy of what the vendor
- * trainer does for its other layouts. hash[] holds the eight words of the vendor trainer's configuration for
- * LPDDR5, of which the layouts 2 and 6 use three. The first of the five mask words, map[2], is 0 for these
- * layouts; it is printed with the others.
+ * lp5_init() produces the layouts 2 and 6 and lp4_init() the layouts 4 and 0; only these four are implemented
+ * and tested. The mask, the shift and the cases for other numbers are never reached; they are not a complete
+ * copy of what the vendor trainer does for its other layouts. hash5[] holds the eight words of the vendor
+ * trainer's configuration for LPDDR5, of which the layouts 2 and 6 use three. The first of the five mask
+ * words, map[2], is 0 for these layouts; it is printed with the others.
+ * Layout 0, LPDDR4X with one rank, was never seen from the vendor trainer (lp4init.c, lp4_ctl_addrmap()): its
+ * words are those of layout 4 without the last one, which is how layout 2 differs from layout 6.
  *
  * OS registers: see the definitions above. OS_REG4 and OS_REG5 are written as 0. The 16-bank mode in OS_REG6 is
  * read from the PHY of channel 0 (CAL_CON0.LP5_16bank_mode); Linux reads this register for LPDDR5

@@ -34,6 +34,10 @@ board".
   second stage, the test kernel and initrd of `make linux-memtest`; mainline U-Boot, and for the unknown
   board a fork of it that has a configuration for that board): 7937 MB, `stress-ng` with verification
   passes, for 30 minutes on the Sige5 and on the unknown board and for 2 minutes on the Omni3576;
+- one rank per channel, on these two-rank boards: a build with `EXTRA=-DFORCE_RANKS=1` uses rank 0 alone.
+  On all three it trains at 2112 MHz, hands over 4096 MB, passes the address test and the full pattern test
+  over 4096 MB, and Linux boots with 3919 MB and passes `stress-ng` for 2 minutes. What is assumed for one
+  rank is under "What is missing";
 - `EXTRA=-DLP4_FULL_SPEED=0` builds a trainer that stays at 528 MHz, with the low-frequency write training.
 
 The register values of the points are computed by `tools/lp4model.py`, the LPDDR4X counterpart of
@@ -60,8 +64,14 @@ same board, except for:
 - **Other frequencies.** The vendor trainer also prepares 528, 1068 and 1560 MHz for frequency scaling. The
   model computes the controller's timing for them; the PHY and mode register settings of 1068 and 1560 MHz
   are not known, and the trainer fills no second frequency set.
-- **Other geometries.** Only two ranks with equal row bits: the address map for one rank is not known
-  (`lp4_ctl_addrmap()`). Ranks of different die width are refused.
+- **A board with one rank.** One rank per channel is implemented but was never compared with the vendor
+  trainer, because all three boards have two. Three things are assumed (`lp4_ctl_addrmap()`, `handover()`):
+  the controller's address map, which is the two-rank map changed the way the LPDDR5 maps for one and two
+  ranks differ; the address decoding words of the hand-over, by the same rule; and the mode register values
+  of rank 0, which are those of rank 0 on a two-rank board. The vendor trainer may choose another
+  termination for a single rank, as it does for LPDDR5. The test on rank 0 of a two-rank board shows that
+  the map and the decoding are right; it does not show the signals of a board without a second rank.
+- **Other geometries.** Two ranks with different row bits and ranks of different die width are refused.
 - **Other boards.** Drive strength, termination and reference voltages are the values the vendor trainer
   ddr-v1.15 uses on the three boards above (the same on all three; read from its registers on each).
 - **LPDDR4 with 1.1 V signalling** (not LPDDR4X): no board, nothing done.

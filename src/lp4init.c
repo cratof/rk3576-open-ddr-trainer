@@ -19,6 +19,8 @@
  *   - ZQCTL0.zq_resistor_shared is set. The ZQ calibration of the PHY comes before the switch to the PLL and
  *     the ZQ command to the memory after it.
  *   - The switch to the PLL does not reset the PHY's clock divider.
+ * One rank per channel is not from that sequence: all boards seen have two. lp4_ctl_addrmap() says what is
+ * assumed for it.
  *
  * The values. lp4_points[] has the registers of each point in the layout of struct point
  * (build/lp5_point.h), so that the shared functions read them through pt as they do for LPDDR5.
@@ -123,29 +125,39 @@ static void lp4_ctl_config(const struct chan *c, const struct lp5_geom *g)
 }
 
 /*
- * The address map of the controller for LPDDR4X: entry 4 of the vendor trainer's table
- * (research/blob/1-main-detect.md, 2.5), which it uses for two ranks with the same number of row bits. In
- * terms of the TRM's bases: column bits 3 to 9 at HIF 3 to 9, the three bank bits above them, the rank bit
- * above those and the row bits on top; no bank groups, column bit 10 not used.
- * The row bits are adapted as in lp5init.c's ctl_addrmap(). Its entry for other cases, entry 0, is not known:
- * returns -1 with a FAIL line for one rank or for ranks with different row bits.
+ * The address map of the controller for LPDDR4X, in terms of the TRM's bases (lp5init.c's ctl_addrmap() says
+ * how the fields are read): column bits 3 to 9 at HIF 3 to 9, the three bank bits at HIF 10 to 12; no bank
+ * groups, column bit 10 not used. Above that:
+ *   map_rank_low   two ranks with the same number of row bits: the rank bit is HIF 13 and the row bits start
+ *                  at HIF 14. Entry 4 of the vendor trainer's table (research/blob/1-main-detect.md, 2.5), as
+ *                  it writes it on the three boards.
+ *   map_no_rank    one rank: no rank bit, the row bits start at HIF 13. NOT a recorded value: no board with
+ *                  one rank was seen. It is map_rank_low changed the way the LPDDR5 map for one rank differs
+ *                  from the one for two (ctl_addrmap(): the rank field not used, the row fields one less).
+ *                  The vendor trainer's table has entry 0 for this case; its words are not known, so the
+ *                  layout number 0 in ddrconfig is its number and the map is this derivation.
+ * The row bits are adapted as in ctl_addrmap(). Two ranks with different row bits: returns -1 with a FAIL
+ * line.
  */
 static int lp4_ctl_addrmap(const struct chan *c, struct lp5_geom *g)
 {
 	static const uint32_t map_rank_low[] = {
 		[1] = 0x3f3f3f07, [3] = 0x00070707, [4] = 0x00003f3f, [5] = 0x1f000000, [6] = 0x00000000,
 		[7] = 0x1f080808, [8] = 0x08080808, [9] = 0x08080808, [10] = 0x08080808, [11] = 0x00000808,
+	}, map_no_rank[] = {
+		[1] = 0x3f3f3f3f, [3] = 0x00070707, [4] = 0x00003f3f, [5] = 0x1f000000, [6] = 0x00000000,
+		[7] = 0x1f070707, [8] = 0x07070707, [9] = 0x07070707, [10] = 0x07070707, [11] = 0x00000707,
 	};
 	uint32_t map[12];
 
-	if (g->ranks != 2 || g->row[0] != g->row[1]) {
-		print("FAIL init ch%d: LPDDR4X with %d rank(s), rows %d %d: only two ranks with equal rows are implemented\n",
-		      c->ch, g->ranks, g->row[0], g->row[1]);
+	if (g->ranks == 2 && g->row[0] != g->row[1]) {
+		print("FAIL init ch%d: LPDDR4X ranks with different row bits (%d, %d) are not implemented\n",
+		      c->ch, g->row[0], g->row[1]);
 		return -1;
 	}
-	g->ddrconfig = 4;
+	g->ddrconfig = g->ranks == 2 ? 4 : 0;
 	for (int i = 1; i <= 11; i++)
-		map[i] = map_rank_low[i];
+		map[i] = g->ranks == 2 ? map_rank_low[i] : map_no_rank[i];
 	if (g->row[0] > 17)		/* 18 row bits: row bit 17 gets the field value of row bit 14 */
 		map[7] = (map[7] & ~(0x1fu << 24)) | (map[7] & 0x1f) << 24;
 	for (unsigned r = 18; r > g->row[0]; r--)	/* fewer: row bit r - 1 is not used */
@@ -156,8 +168,11 @@ static int lp4_ctl_addrmap(const struct chan *c, struct lp5_geom *g)
 	return 0;
 }
 
-/* The PHY registers that depend on the point: lp5init.c's phy_config() for LPDDR4X. No WCK registers. */
-static void lp4_phy_config(const struct chan *c)
+/*
+ * The PHY registers that depend on the point: lp5init.c's phy_config() for LPDDR4X. No WCK registers.
+ * wr_per_rank_en is cleared for one rank, as phy_config() does it.
+ */
+static void lp4_phy_config(const struct chan *c, const struct lp5_geom *g)
 {
 	uint32_t p = c->phy;
 
@@ -171,7 +186,7 @@ static void lp4_phy_config(const struct chan *c)
 	wr32(p + RANK1_CON0, PT_RANK1_CON0);
 	wr32(p + DVFS_CON, PT_DVFS_CON);
 	wr32(p + MDLL_CON0, PT_MDLL_CON0);
-	wr32(p + CAL_CON0, PT_CAL_CON0);
+	wr32(p + CAL_CON0, g->ranks == 1 ? PT_CAL_CON0 & ~CAL_CON0_WR_PER_RANK_EN : PT_CAL_CON0);
 	wr32(p + CAL_CON2, PT_CAL_CON2);
 	wr32(p + CAL_CON4, lp4_cal_con4[pt - lp4_points]);
 	wr32(p + GNR_CON0, PT_GNR_CON0);
@@ -249,7 +264,7 @@ int lp4_init(int final)
 		phy_zq_config(c);
 		if (lp4_ctl_addrmap(c, &geom[ch]) || ctl_release(c))
 			return -1;
-		lp4_phy_config(c);
+		lp4_phy_config(c, &geom[ch]);
 	}
 	if (final)
 		bus_settings();

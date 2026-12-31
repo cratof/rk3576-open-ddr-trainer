@@ -551,7 +551,7 @@ prints what went wrong:
 | `FAIL init chN: MRn write` | `mode_registers()` | a mode register write did not go out |
 | `FAIL detect: no LPDDR5 and no LPDDR4X memory answers on channel 0` | `trainer_main()` | `lp5_detect()` found no read delay that gives a correct read of MR12, after `lp5_init(0)` and again after `lp4_init(0)` |
 | `FAIL detect chN: LPDDR4X ranks of different die width (MR8 .. ..) are not supported` | `lp5_detect()` | |
-| `FAIL init chN: LPDDR4X with n rank(s), rows n n: only two ranks with equal rows are implemented` | `lp4_ctl_addrmap()` | see `docs/lpddr4.md` |
+| `FAIL init chN: LPDDR4X ranks with different row bits (n, n) are not implemented` | `lp4_ctl_addrmap()` | see `docs/lpddr4.md` |
 | `FAIL init chN: MR13 or MR14 write` | `lp4_init()` | |
 | `FAIL detect chN: the read of MRn of rank R timed out` | `lp5_detect()` | MR8, or MR0 |
 | `FAIL detect chN: MR8 of rank R is .., a reserved density code` | `lp5_detect()` | |
