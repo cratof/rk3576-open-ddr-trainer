@@ -12,7 +12,7 @@ board".
 |---|---|---|
 | ArmSoM Sige5 | Rocfour MC4X2GM32CQ200A-42T: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | with a debug probe: register dumps, ten cold starts, the pattern test, Linux from RAM |
 | Luckfox Omni3576 | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | without a probe: console and the register dump stage, five cold starts, the pattern test, Linux from RAM |
-| "unknown board" | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, 16-bit dies | without a probe: console and the register dump stage, five cold starts, the pattern test |
+| "unknown board" | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, 16-bit dies | without a probe: console and the register dump stage, five cold starts, the pattern test, Linux from RAM |
 
 - detection at CK 528 MHz without termination: ranks, density and die width from MR8, into the same `geom[]`
   as for LPDDR5;
@@ -30,9 +30,10 @@ board".
   on each board) and the address test over all 8192 MB;
 - the full pattern test (`MEMTEST_FULL=1`): 8192 MB, 0 wrong words on all three boards at 2112 MHz; on the
   Sige5 also without the tuning and at 528 MHz;
-- Linux on the Sige5 and on the Omni3576, started from RAM on top of this trainer (mainline U-Boot and TF-A
-  built for the board as second stage, the test kernel and initrd of `make linux-memtest`): 7937 MB,
-  `stress-ng` with verification passes, for 30 minutes on the Sige5 and for 2 minutes on the Omni3576;
+- Linux on all three boards, started from RAM on top of this trainer (U-Boot and TF-A built for the board as
+  second stage, the test kernel and initrd of `make linux-memtest`; mainline U-Boot, and for the unknown
+  board a fork of it that has a configuration for that board): 7937 MB, `stress-ng` with verification
+  passes, for 30 minutes on the Sige5 and on the unknown board and for 2 minutes on the Omni3576;
 - `EXTRA=-DLP4_FULL_SPEED=0` builds a trainer that stays at 528 MHz, with the low-frequency write training.
 
 The register values of the points are computed by `tools/lp4model.py`, the LPDDR4X counterpart of
@@ -64,7 +65,6 @@ same board, except for:
 - **Other boards.** Drive strength, termination and reference voltages are the values the vendor trainer
   ddr-v1.15 uses on the three boards above (the same on all three; read from its registers on each).
 - **LPDDR4 with 1.1 V signalling** (not LPDDR4X): no board, nothing done.
-- **Linux on the unknown board** after this trainer: not tried.
 
 ## How it is built in
 

@@ -144,7 +144,7 @@ first 8 GB board and on its second revision none of this was measured.
   path is not implemented.
 - **LPDDR4 and LPDDR4X.** On the branch `lpddr4`, work in progress: LPDDR4X runs at CK 2112 MHz on three
   boards (two ranks; byte-mode dies on two, 16-bit dies on one) and passes the memory tests there; Linux was
-  started on two of them. See `docs/lpddr4.md` for what is missing. Nothing for LPDDR4 with 1.1 V
+  started on all three. See `docs/lpddr4.md` for what is missing. Nothing for LPDDR4 with 1.1 V
   signalling.
 - **LPDDR5X.** Not tested: none of the boards has it.
 - **Command bus training, gate training, write levelling.** Not run. The build of the vendor trainer that was
