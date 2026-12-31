@@ -32,6 +32,12 @@ The code changed on 2026-12-29, after the logs in `results/` and the numbers in 
 
 Builds for `POINT=528` compile with the current code; none was run.
 
+On 2026-12-31 the long tests were run again with the code that also has LPDDR4X support (`0d22e94`; for
+LPDDR5 it changes no register value), on the ROCK 4D and the 8 GB board with the third memory IC: 100 of 100
+cold starts with a 256 MB check, the full pattern test with two passes, and one hour each of `stressapptest`
+and `memtester`, all without an error. The three LPDDR4X boards ran the same night. The counts are in
+[../results/README.md](../results/README.md), "Runs of 2026-12-31 on five boards".
+
 The logs in `results/` therefore show console lines of the earlier builds. They differ from the current
 ones in the `timer:` line, in the `init chN: PHY ZQ codes` lines, which did not exist, and in the end of the
 `prbs` lines.
@@ -142,9 +148,9 @@ first 8 GB board and on its second revision none of this was measured.
 - **Resume from suspend.** The vendor trainer has a path that skips training when the memory kept its
   contents. The two registers it leaves for that path are written (`PMU0_GRF_OS_REG18`, `OS_REG19`); the
   path is not implemented.
-- **LPDDR4 and LPDDR4X.** On the branch `lpddr4`, work in progress: LPDDR4X runs at CK 2112 MHz on three
-  boards (two ranks; byte-mode dies on two, 16-bit dies on one) and passes the memory tests there; Linux was
-  started on all three. One rank per channel is implemented and tested on rank 0 of these boards, not on
+- **LPDDR4 and LPDDR4X.** Work in progress: LPDDR4X runs at CK 2112 MHz on three
+  boards (two ranks; byte-mode dies on two, 16-bit dies on one) and passes the memory tests there: 100 of
+  100 cold starts, the full pattern test, and an hour of `stress-ng` in Linux on each. One rank per channel is implemented and tested on rank 0 of these boards, not on
   a board with one rank. See `docs/lpddr4.md` for what is missing. Nothing for LPDDR4 with 1.1 V
   signalling.
 - **LPDDR5X.** Not tested: none of the boards has it.

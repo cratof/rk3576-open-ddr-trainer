@@ -2,12 +2,14 @@
 
 Console logs and window captures of the four tested boards, and the comparisons made from them. Files named
 `blob-*` are from the vendor trainer, Rockchip's `ddr-v1.15-b56024d209`; files named `open-*` are from this
-trainer. Everything was measured at 2736 MHz (5472 Mbit/s) at room temperature.
+trainer. Everything was measured at 2736 MHz (5472 Mbit/s) at room temperature. The LPDDR4X boards have no
+files here; their runs are in "Runs of 2026-12-31 on five boards", as counts.
 
 **The files in this folder are from builds before the fixes of 2026-12-29.** The current code prints some
 lines differently and repeats failed PRBS runs in another way: see "What the logs do not show" under the list
 of logs. What was run with the current code is in "Runs of 2026-12-29 with the current code", as counts
-without files.
+without files. The runs after LPDDR4X support was added are in "Runs of 2026-12-31 on five boards", also as
+counts.
 
 | Folder | Board | Holds |
 |---|---|---|
@@ -120,6 +122,35 @@ Both trainers were also run through the same tests on these two boards, with log
 hour of stressapptest and one hour of memtester find no error with either, copy and fill speeds in Linux are
 the same within 0.5 %, and a single random read is about 6 ns faster behind the open trainer because it leaves
 the vendor trainer's power-saving functions off.
+
+## Runs of 2026-12-31 on five boards
+
+Counts only: no log of these runs is in this folder. The code is commit `0d22e94`, which serves LPDDR5 and
+LPDDR4X ([../docs/lpddr4.md](../docs/lpddr4.md)), default build. The two LPDDR5 boards ran at 2736 MHz, the
+three LPDDR4X boards at CK 2112 MHz (4224 Mbit/s). All five ran the same night at the same time, at room
+temperature, loaded over USB into RAM. One LPDDR4X board is not named: it is "the unknown board".
+
+| | Radxa ROCK 4D | 8 GB board, third memory IC | ArmSoM Sige5 | Luckfox Omni3576 | unknown board |
+|---|---|---|---|---|---|
+| Memory | LPDDR5, 4 GB, 1 rank per channel | LPDDR5, 8 GB, 2 ranks | LPDDR4X, 8 GB, 2 ranks, byte-mode dies | LPDDR4X, 8 GB, 2 ranks, byte-mode dies | LPDDR4X, 8 GB, 2 ranks, 16-bit dies |
+| Cold starts with a memory check | 100 of 100 pass | 100 of 100 pass | 100 of 100 pass | 100 of 100 pass | 100 of 100 pass |
+| Applied PRBS steps in those starts that needed a second run | 20 of 800, none a third | 41 of 1600, one of them a third run | 0 of 1600 | 0 of 1600 | 0 of 1600 |
+| Full pattern test, 2 passes | 4096 MB, 0 wrong words | 8192 MB, 0 wrong words | 8192 MB, 0 wrong words | 8192 MB, 0 wrong words | 8192 MB, 0 wrong words |
+| Stress in Linux from RAM | stressapptest 1 h: 0 errors; memtester 1 h: 0 failures | stressapptest 1 h: 0 errors; memtester 1 h: 0 failures | `stress-ng` 60 min passes, 7937 MB | `stress-ng` 60 min passes, 7937 MB | `stress-ng` 60 min passes, 7937 MB |
+
+- A cold start is what [comparison/README.md](comparison/README.md) describes: Maskrom, the loader over USB,
+  the trainer, and behind it the check stage `tools/rock4d/ret472` built with `EXTRA=-DRET472_WAIT_S=0`,
+  which writes a pattern to 256 MB and verifies it twice. A start passes when the trainer returns 0 and both
+  verifies find 0 wrong words. No start had to be repeated because the bench failed.
+- The full pattern test is the payload built with `-DMEMTEST_FULL=2`.
+- stressapptest and memtester ran as in the comparison: over 80 % of the memory, memtester as four
+  processes. The kernel log had no error line after either. They need a login over the network, which the
+  test images of the LPDDR4X boards do not have; there `stress-ng` with verification on 80 % of the memory ran
+  from the console image of `make linux-memtest`.
+- The vendor trainer was not run that night. Windows were not captured.
+
+Not covered: other temperatures, more than one unit of a board, runs of days, other frequencies, and an
+LPDDR4X board that really has one rank per channel.
 
 ## Margins
 

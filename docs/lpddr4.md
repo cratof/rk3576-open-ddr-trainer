@@ -1,7 +1,7 @@
 # LPDDR4X: work in progress
 
-State of the branch `lpddr4`. LPDDR5 is not affected by it: the LPDDR5 path runs first and unchanged, and
-LPDDR4X is tried only when no LPDDR5 memory answers.
+LPDDR4X support is newer and less complete than LPDDR5 support. LPDDR5 is not affected by it: the LPDDR5
+path runs first and unchanged, and LPDDR4X is tried only when no LPDDR5 memory answers.
 
 ## What works
 
@@ -10,9 +10,9 @@ board".
 
 | Board | Memory | Tested |
 |---|---|---|
-| ArmSoM Sige5 | Rocfour MC4X2GM32CQ200A-42T: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | with a debug probe: register dumps, ten cold starts, the pattern test, Linux from RAM |
-| Luckfox Omni3576 | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | without a probe: console and the register dump stage, five cold starts, the pattern test, Linux from RAM |
-| "unknown board" | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, 16-bit dies | without a probe: console and the register dump stage, five cold starts, the pattern test, Linux from RAM |
+| ArmSoM Sige5 | Rocfour MC4X2GM32CQ200A-42T: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | with a debug probe: register dumps, 100 cold starts, the pattern test, Linux from RAM |
+| Luckfox Omni3576 | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, byte-mode dies | without a probe: console and the register dump stage, 100 cold starts, the pattern test, Linux from RAM |
+| "unknown board" | part not known yet: 8 GB LPDDR4X, 2 channels x 2 ranks, 16-bit dies | without a probe: console and the register dump stage, 100 cold starts, the pattern test, Linux from RAM |
 
 - detection at CK 528 MHz without termination: ranks, density and die width from MR8, into the same `geom[]`
   as for LPDDR5;
@@ -25,15 +25,17 @@ board".
   receiver reference 28.2 to 30.7 % (27.8 and 29.6 %), the memory's reference 24.8 or 25.8 % (25.8 %). Unknown board:
   26.6 and 27.4 % (26.6 %), 29.9 to 33.2 % (30.0 and 32.1 %), 21.8 and 22.8 % (22.8 %). Omni3576: 25.8 and
   26.6 % (25.8 %), 29.1 and 32.4 % (27.8 and 32.1 %), 22.8 to 24.8 % (22.8 to 24.8 %);
-- cold starts in a row: ten on the Sige5, five each on the unknown board and the Omni3576, all pass;
+- cold starts in a row, each with a check stage behind the trainer that writes 256 MB and verifies it twice:
+  100 of 100 pass on each of the three boards, and no PRBS run had to be repeated
+  ([../results/README.md](../results/README.md), "Runs of 2026-12-31 on five boards");
 - the walking-bit test, the hand-over (address map and OS registers, same values as the vendor trainer leaves
   on each board) and the address test over all 8192 MB;
-- the full pattern test (`MEMTEST_FULL=1`): 8192 MB, 0 wrong words on all three boards at 2112 MHz; on the
-  Sige5 also without the tuning and at 528 MHz;
+- the full pattern test: 8192 MB, 0 wrong words on all three boards at 2112 MHz, with one pass
+  (`MEMTEST_FULL=1`) and with two; on the Sige5 also without the tuning and at 528 MHz;
 - Linux on all three boards, started from RAM on top of this trainer (U-Boot and TF-A built for the board as
   second stage, the test kernel and initrd of `make linux-memtest`; mainline U-Boot, and for the unknown
   board a fork of it that has a configuration for that board): 7937 MB, `stress-ng` with verification
-  passes, for 30 minutes on the Sige5 and on the unknown board and for 2 minutes on the Omni3576;
+  passes, for 60 minutes on each of the three boards;
 - one rank per channel, on these two-rank boards: a build with `EXTRA=-DFORCE_RANKS=1` uses rank 0 alone.
   On all three it trains at 2112 MHz, hands over 4096 MB, passes the address test and the full pattern test
   over 4096 MB, and Linux boots with 3919 MB and passes `stress-ng` for 2 minutes. What is assumed for one
@@ -128,4 +130,6 @@ the registers of the unknown board and the Omni3576 were read, after the vendor 
 
 The LPDDR5 boards were run again after every change of shared code: the trainer passes on the 8 GB board and
 on the ROCK 4D, and the register dumps equal those of `main` except for training results and status
-read-backs. Cold-start loops and the long pattern tests were not repeated on them.
+read-backs. The long tests were then repeated on both with the code that has LPDDR4X support: 100 of 100
+cold starts, the full pattern test with two passes, one hour of stressapptest and one hour of memtester, all
+without an error ([../results/README.md](../results/README.md), "Runs of 2026-12-31 on five boards").
